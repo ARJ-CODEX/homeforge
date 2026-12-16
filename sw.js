@@ -1,5 +1,5 @@
 /* HomeForge service worker — A.R.J. Offline app shell; no network data, no tracking. */
-const CACHE = 'homeforge-v7';
+const CACHE = 'homeforge-v8';
 const ASSETS = ['./', 'index.html', 'style.css', 'core.js', 'guide.js', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon.ico'];
 self.addEventListener('install', event => {
   // Cache each asset independently: one missing/failed file (for example an

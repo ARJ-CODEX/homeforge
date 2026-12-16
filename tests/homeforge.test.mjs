@@ -155,7 +155,7 @@ test('redesigned icon: dimensions, ICO entries, shield/spark SVG, no white', () 
   assert.ok(svg.includes('warranty shield'), 'shield concept in SVG');
   assert.ok(svg.includes('service spark'), 'spark concept in SVG');
   assert.ok(!/#fff(fff)?\b|white/i.test(svg), 'no white/off-white in SVG');
-  assert.ok(read('sw.js').includes('homeforge-v7'), 'cache bumped for robustness pass');
+  assert.ok(read('sw.js').includes('homeforge-v8'), 'cache bumped for robustness pass');
   assert.ok(read('assets/make_icons.py').includes('warranty shield'));
   // Framing law, pixel by pixel: maskable is the same complete framed mark
   // (transparent outside the frame, black only inside), no white/off-white,

@@ -4,6 +4,8 @@ All notable changes to HomeForge are recorded here. HomeForge is proprietary sof
 
 ## Unreleased
 
+- Added a prominent Download section near the top of the README and guide with the current development version, honest platform availability, official GitHub Releases link, install steps, checksum guidance, signing status, and changelog link.
+
 
 - Added an opt-in contributor-credit policy for verified bug reporters, with consent, privacy, and anti-spam safeguards.
 - Re-review fixes: using HomeForge in two tabs no longer loses data — a save in one tab is loaded by the other, and a stale tab refuses to overwrite newer data; unreadable saved data is preserved with a visible banner and a download/delete recovery section in Settings, with an honest warning when preservation itself fails; a failed automatic safety backup is reported and any stale snapshot is removed so Undo is never offered falsely; merging an older backup keeps the newer edit of each item and reminder; narrow screens no longer force a wider layout (grids shrink to fit, tables wrap instead of hiding columns, nav labels stay readable at 11px).

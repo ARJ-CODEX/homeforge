@@ -2,6 +2,29 @@
 
 HomeForge is an installable app for Android and Windows by A.R.J (FORGE brand). Everything works offline and your records stay on your device. Project page: [github.com/ARJ-CODEX/HomeForge](https://github.com/ARJ-CODEX/HomeForge).
 
+<!-- download-status:start -->
+## Download
+
+**Current version:** 1.0.0 (development version on `main`)
+
+**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/homeforge/releases)
+
+No GitHub Release has been published for this app yet, so there is no official installer to download from that page today. The link is kept here so the first official release is easy to find.
+
+| Platform | Availability | Install |
+| --- | --- | --- |
+| Android | APK build configured; not published as a GitHub Release | When published, download the official APK, open it, and allow installation from that source if Android asks. |
+| Windows | NSIS installer and portable builds configured; not published as a GitHub Release | When published, run the installer or portable executable from the official release. |
+| Linux | No dedicated Linux package | No Linux installer is currently offered; do not use unofficial packages claiming to be this app. |
+
+### Verify before installing
+
+- Download only from the official GitHub Releases page above.
+- When release assets are published, verify the SHA-256 checksum if a checksum file is provided with that release. No checksum is claimed here for an unpublished or older asset.
+- Android release signing and Windows code signing require owner signing material. Until a release explicitly states otherwise, treat Android builds as debug-signed or unsigned and Windows builds as unsigned; operating-system warnings may appear.
+- See [CHANGELOG.md](CHANGELOG.md) for version history and update notes. Back up or export your data before updating when the app provides an export option.
+<!-- download-status:end -->
+
 ## Quick start (1 minute)
 
 1. Tap **Add item** and give the item a name — that is the only required field.
