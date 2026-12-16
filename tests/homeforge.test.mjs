@@ -155,7 +155,7 @@ test('redesigned icon: dimensions, ICO entries, shield/spark SVG, no white', () 
   assert.ok(svg.includes('warranty shield'), 'shield concept in SVG');
   assert.ok(svg.includes('service spark'), 'spark concept in SVG');
   assert.ok(!/#fff(fff)?\b|white/i.test(svg), 'no white/off-white in SVG');
-  assert.ok(read('sw.js').includes('homeforge-v5'), 'cache bumped for icon + usability pass');
+  assert.ok(read('sw.js').includes('homeforge-v6'), 'cache bumped for robustness pass');
   assert.ok(read('assets/make_icons.py').includes('warranty shield'));
   // Framing law, pixel by pixel: maskable is the same complete framed mark
   // (transparent outside the frame, black only inside), no white/off-white,
@@ -207,7 +207,7 @@ test('usability: plain labels, guided empty states, no dead or hidden controls',
     'No items yet', 'Your rooms are ready', 'Nothing due', 'No report yet', 'Nothing matches',
     'Filters & sort', 'Clear search & filters', 'More details (optional)',
     "['Delete item', 'Keep item']", "['Discard changes', 'Keep editing']",
-    'Restore backup — replace', 'Restore backup — merge', 'Start over']) {
+    'Restore backup…', 'Restore backup — preview', 'automatic safety backup', 'Needs attention', 'All reminders', 'Add & add another', 'Start over']) {
     assert.ok(app.includes(needle), needle);
   }
   assert.ok(!app.includes("'Dashboard'"), 'jargon label removed');
@@ -278,4 +278,86 @@ test('pro/support: entitlements, license-key validation, honest placeholders', (
   assert.ok(read('README.md').includes('## Free and Pro'));
   const all = ['app.js', 'core.js', 'guide.js', 'GUIDE.md', 'README.md'].map(read).join('\n');
   assert.ok(!/\b(bc1|0x)[a-zA-Z0-9]{20,}\b/.test(all), 'no invented wallet addresses');
+});
+
+test('local calendar today, repeat advance, snooze base math', () => {
+  assert.equal(C.todayISO('2026-12-16'), '2026-12-16');
+  assert.equal(C.todayISO(new Date(2026, 11, 16, 23, 30)), '2026-12-16');
+  assert.equal(C.todayISO(new Date(2026, 0, 5, 0, 30)), '2026-01-05');
+  assert.equal(C.daysUntil('2026-12-17', new Date(2026, 11, 16, 20, 0)), 1);
+  assert.equal(C.addDays('2026-12-16', 7), '2026-12-23');
+  assert.equal(C.addDays('2024-02-28', 1), '2024-02-29');
+  // Several periods overdue -> next occurrence is in the future.
+  assert.equal(C.advanceRepeat('2026-09-01', 'monthly', '2026-12-16'), '2027-01-01');
+  assert.equal(C.advanceRepeat('2026-12-20', 'monthly', '2026-12-16'), '2027-01-20');
+  assert.equal(C.advanceRepeat('2026-12-16', 'yearly', '2026-12-16'), '2027-12-16');
+  assert.equal(C.advanceRepeat('2026-12-16', 'none', '2026-12-16'), '');
+});
+
+test('attachment integrity: signatures, canonical base64, true size', () => {
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(100, 7)]);
+  const good = C.sanitizeAttachment({ name: 'r.png', type: 'image/png', size: 999999, dataUrl: 'data:image/png;base64,' + png.toString('base64') });
+  assert.ok(good); assert.equal(good.size, png.length, 'size from bytes, not declared');
+  const fake = C.sanitizeAttachment({ name: 'x.png', type: 'image/png', dataUrl: 'data:image/png;base64,' + Buffer.from('<html>evil</html>').toString('base64') });
+  assert.equal(fake, null, 'renamed HTML rejected');
+  assert.equal(C.sanitizeAttachment({ name: 'x.png', type: 'image/png', dataUrl: 'data:image/png;base64,iVBORw0KGgo=AAAA' }), null, 'mid-string padding rejected');
+  assert.equal(C.sanitizeAttachment({ name: 'x.pdf', type: 'application/pdf', dataUrl: 'data:application/pdf;base64,' + Buffer.from('not a pdf at all').toString('base64') }), null);
+  assert.ok(C.sanitizeAttachment({ name: 'x.pdf', type: 'application/pdf', dataUrl: 'data:application/pdf;base64,' + Buffer.from('%PDF-1.7 body').toString('base64') }));
+  // Budget overflow keeps metadata but is countable for the restore preview.
+  const big = 'data:image/png;base64,' + Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(1400000, 3)]).toString('base64');
+  const st = C.sanitizeState({ items: Array.from({ length: 5 }, (_, n) => ({ name: 'I' + n, attachments: [{ name: 'a.png', type: 'image/png', dataUrl: big }] })) });
+  const sum = C.summarizeState(st);
+  assert.ok(sum.metadataOnlyAttachments >= 1, 'stripped attachments are visible in summary');
+});
+
+test('restore safety: version gate, preview summary, dropped counts', () => {
+  assert.equal(C.validateImport({ app: 'HomeForge', version: 99, data: { version: 99, items: [] } }).ok, false);
+  const v = C.validateImport({ app: 'HomeForge', version: 1, exportedAt: '2026-12-16T10:00:00Z', data: {
+    items: [{ name: 'TV', service: [{ date: '2026-01-01', type: 'Check' }] }, { name: '' }],
+    reminders: [{ title: 'Alarms', date: '2027-01-01' }, { title: 'Bad', date: 'nope' }] } });
+  assert.ok(v.ok);
+  assert.equal(v.dropped, 1); assert.equal(v.droppedReminders, 1);
+  assert.equal(v.summary.items, 1); assert.equal(v.summary.serviceRecords, 1);
+  assert.equal(v.exportedAt, '2026-12-16T10:00:00Z');
+  const app = read('app.js');
+  for (const needle of ['Restore backup — preview', 'Download current backup first', 'autoSnapshot', 'restoreAutoSnapshot',
+    "KEY + '.corrupt'", 'Could not save — storage is full', "'Undo'"]) assert.ok(app.includes(needle), needle);
+});
+
+test('needs attention + due window + all-reminders manageability', () => {
+  const s = C.sampleState('2026-12-16');
+  assert.ok(C.needsAttention(s, '2026-12-16').length >= 1);
+  assert.ok(C.filterItems(s, { warranty: 'attention' }, '2026-12-16').length >= 1);
+  const far = C.emptyState();
+  far.reminders = [{ id: 'r1', title: 'Far future', date: '2030-01-01', repeat: 'none', done: false }];
+  assert.equal(C.dueList(C.sanitizeState(far), '2026-12-16').length, 0, 'far reminder is not due');
+  const soon = C.emptyState();
+  soon.reminders = [{ id: 'r1', title: 'Soon', date: '2026-12-20', repeat: 'none', done: false }];
+  assert.equal(C.dueList(C.sanitizeState(soon), '2026-12-16').length, 1);
+});
+
+test('CSV locales: semicolon delimiter and common date formats', () => {
+  assert.equal(C.parseCSV('Name;Room\nChair;Kitchen')[0].room, 'Kitchen');
+  assert.equal(C.parseCSV('Name,Purchase date\nChair,12/16/2026')[0].purchaseDate, '2026-12-16');
+  assert.equal(C.parseCSV('Name,Purchase date\nChair,16/12/2026')[0].purchaseDate, '2026-12-16');
+  assert.equal(C.parseCSV('Name,Purchase date\nChair,16.12.2026')[0].purchaseDate, '2026-12-16');
+  assert.equal(C.parseCSV('Name,Purchase date\nChair,2026/12/16')[0].purchaseDate, '2026-12-16');
+  assert.equal(C.parseCSVDate('31/02/2026'), '');
+});
+
+test('offline + android icons + docs consistency', () => {
+  const sw = read('sw.js');
+  assert.ok(!sw.includes('cache.addAll('), 'precache must not be atomic addAll');
+  assert.ok(sw.includes('Promise.all(ASSETS.map'), 'independent precache');
+  for (const f of ['index.html', 'style.css', 'core.js', 'guide.js', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon.ico']) {
+    assert.ok(sw.includes(f), 'sw precaches ' + f);
+    assert.ok(existsSync(root + f), f + ' exists for precache');
+  }
+  assert.ok(read('.github/workflows/android.yml').includes('make-android-icons.py'));
+  const iconScript = read('mobile/scripts/make-android-icons.py');
+  assert.ok(iconScript.includes('ic_launcher_foreground') && iconScript.includes('#0B0B0F'));
+  const docs = ['README.md', 'GUIDE.md', 'guide.js', 'docs/RESEARCH.md', 'docs/LESSONS.md', 'CHANGELOG.md'].map(read).join('\n');
+  assert.ok(!/sortly|homezada|itemtopia|encircle|homebox/i.test(docs), 'no competitor names');
+  assert.ok(read('docs/RESEARCH.md').includes('not eligible for the F-Droid'), 'license/F-Droid consistency stated');
+  assert.ok(!read('README.md').includes('F-Droid'), 'no F-Droid claim in README');
 });

@@ -22,15 +22,15 @@ Both Windows builds are produced by the `HomeForge Windows installer and portabl
 
 ## Features
 
-- **Inventory:** items with room, category, brand, model, serial number, barcode, quantity, condition, status, exact location, tags and notes; duplicate and delete with confirmation.
+- **Inventory:** items with room, category, brand, model, serial number, barcode, quantity, condition, status, exact location, tags and notes; quick add (name + Enter, or “Add & add another”), possible-duplicate warning, duplicate, and delete with confirmation plus Undo.
 - **Rooms & categories:** house-plan room tiles with counts and values; add, rename and remove rooms/categories (in-use ones are protected).
 - **Purchase & warranty:** purchase date/price/store, replacement value, warranty provider, warranty length with automatic end-date calculation or manual override, warranty status chips.
 - **Service history:** per-item records with date, type, provider, cost, notes and next-due date feeding reminders and cost reports.
-- **Photos & documents:** attach receipts, manuals and photos (PNG/JPEG/GIF/WebP/PDF/text, up to 1.5 MB each, 20 per item), preview, open/download, delete.
-- **Reminders:** overdue/upcoming warranties, service due dates and custom one-off/monthly/quarterly/yearly reminders with done and snooze.
+- **Photos & documents:** attach receipts, manuals and photos (PNG/JPEG/GIF/WebP/PDF/text, up to 1.5 MB stored each, 20 per item; large photos are scaled down to a clear copy), preview, open/download, delete with Undo. File type is verified from the file itself, so corrupt or renamed files are rejected.
+- **Reminders:** a Needs attention view on Home (overdue, due soon, items needing warranty/service attention), overdue/upcoming warranties and service due dates, and custom one-off/monthly/quarterly/yearly reminders with done, snooze, edit, delete with Undo, and an All reminders list so far-future reminders stay manageable. Dates use your local calendar day.
 - **Search & organisation:** multi-word search across names, serials, tags and notes; room/category/status/warranty filters and six sort orders under one “Filters & sort” control.
 - **Costs & reports:** purchase total, replacement value, service spend, value by room/category, service spend by year; printable/PDF inventory report; CSV export.
-- **Backup & transfer:** full JSON backup including attachments, replace/merge import, CSV item import; hostile or malformed files are validated and rejected safely.
+- **Backup & transfer:** full JSON backup including attachments; restore shows a preview (backup vs current data) before Replace or Merge, keeps an automatic on-device safety backup so a restore, merge, sample load or delete-all can be undone, and CSV import previews before adding. Hostile, malformed or newer-format files are validated and rejected safely without touching current data.
 - **Offline & private:** no account, no tracking, no network data; data stays on the device.
 - **Navigation & accessibility:** plain menu labels (Home, Items, Rooms, Reminders, Reports, Guide, Settings) that all fit the phone bottom bar with no sideways scrolling; guided first-run and empty states with one clear next action; Back appears only away from Home; Close/Escape and Android/browser Back support, unsaved-change confirmations, keyboard focus, screen-reader labels, reduced-motion support.
 - **First run:** only an item name is required to start; optional fields are grouped so the form stays short, and a removable sample home is offered for exploring.

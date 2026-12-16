@@ -63,11 +63,14 @@
     return !!(state && state.settings && state.settings.pro && state.settings.pro.status === 'active');
   }
 
+  // Fast unique ids: one random suffix per load plus a counter, instead of
+  // a crypto call per record (imports can create thousands of ids).
+  const UID_SUFFIX = (typeof crypto !== 'undefined' && crypto.getRandomValues)
+    ? Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join('')
+    : Math.random().toString(16).slice(2, 14);
+  let uidCounter = 0;
   function uid(prefix) {
-    const r = (typeof crypto !== 'undefined' && crypto.getRandomValues)
-      ? Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('')
-      : Math.random().toString(16).slice(2, 18);
-    return (prefix || 'id') + '-' + Date.now().toString(36) + '-' + r;
+    return (prefix || 'id') + '-' + Date.now().toString(36) + '-' + (uidCounter++).toString(36) + UID_SUFFIX;
   }
   function str(v, max) {
     if (typeof v !== 'string') return '';
@@ -80,30 +83,81 @@
     return Math.min(max == null ? 1e12 : max, Math.max(min == null ? 0 : min, Math.round(n * 100) / 100));
   }
   function int(v, min, max) { return Math.round(num(v, min, max)); }
-  function validDate(v) {
-    if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return '';
-    const d = new Date(v + 'T00:00:00Z');
-    return (!Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v) ? v : '';
+  // Fast civil-date math (no Date allocation per call): stats/due/filter
+  // run these per item, so at the 5000-item cap Date parsing dominated.
+  function isLeap(y) { return y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0); }
+  function daysInMonth(y, m) { return [31, isLeap(y) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]; }
+  function parseDateParts(v) {
+    if (typeof v !== 'string' || v.length !== 10 || v[4] !== '-' || v[7] !== '-') return null;
+    const y = +v.slice(0, 4), m = +v.slice(5, 7), d = +v.slice(8, 10);
+    if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return null;
+    if (String(y).padStart(4, '0') !== v.slice(0, 4) || m < 1 || m > 12 || d < 1 || d > daysInMonth(y, m)) return null;
+    return [y, m, d];
   }
-  function todayISO(now) { const d = now ? new Date(now) : new Date(); return d.toISOString().slice(0, 10); }
+  function validDate(v) { return parseDateParts(v) ? v : ''; }
+  function daysFromCivil(y, m, d) {
+    y -= m <= 2 ? 1 : 0;
+    const era = Math.floor(y / 400), yoe = y - era * 400;
+    const mp = (m + 9) % 12, doy = Math.floor((153 * mp + 2) / 5) + d - 1;
+    const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+    return era * 146097 + doe - 719468;
+  }
+  function civilFromDays(z) {
+    z += 719468;
+    const era = Math.floor(z / 146097), doe = z - era * 146097;
+    const yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365);
+    const y = yoe + era * 400, doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
+    const mp = Math.floor((5 * doy + 2) / 153), d = doy - Math.floor((153 * mp + 2) / 5) + 1;
+    const m = mp + (mp < 10 ? 3 : -9);
+    return [y + (m <= 2 ? 1 : 0), m, d];
+  }
+  function formatDate(y, m, d) {
+    const pad = n => String(n).padStart(2, '0');
+    return String(y).padStart(4, '0') + '-' + pad(m) + '-' + pad(d);
+  }
+  // 'Today' is the user's local calendar day, not UTC: a warranty expiring
+  // tomorrow must not read as 'today' during the local evening (or the
+  // reverse after midnight). A YYYY-MM-DD string is taken as that exact day.
+  function todayISO(now) {
+    if (typeof now === 'string' && validDate(now)) return now;
+    const d = now ? new Date(now) : new Date();
+    if (Number.isNaN(d.getTime())) return todayISO();
+    return formatDate(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  }
+  function addDays(dateStr, days) {
+    const p = parseDateParts(dateStr);
+    if (!p) return '';
+    const c = civilFromDays(daysFromCivil(p[0], p[1], p[2]) + int(days, -36500, 36500));
+    return formatDate(c[0], c[1], c[2]);
+  }
   function daysUntil(dateStr, now) {
-    if (!validDate(dateStr)) return null;
-    const a = Date.parse(todayISO(now) + 'T00:00:00Z'), b = Date.parse(dateStr + 'T00:00:00Z');
-    return Math.round((b - a) / 86400000);
+    const b = parseDateParts(dateStr);
+    if (!b) return null;
+    const a = parseDateParts(todayISO(now));
+    return daysFromCivil(b[0], b[1], b[2]) - daysFromCivil(a[0], a[1], a[2]);
   }
   function addMonths(dateStr, months) {
-    if (!validDate(dateStr)) return '';
-    const d = new Date(dateStr + 'T00:00:00Z'); const day = d.getUTCDate();
-    d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + months);
-    const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
-    d.setUTCDate(Math.min(day, last));
-    return d.toISOString().slice(0, 10);
+    const p = parseDateParts(dateStr);
+    if (!p) return '';
+    const total = p[0] * 12 + (p[1] - 1) + int(months, -12000, 12000);
+    const y = Math.floor(total / 12), m = total - y * 12 + 1;
+    return formatDate(y, m, Math.min(p[2], daysInMonth(y, m)));
   }
   function nextRepeat(dateStr, repeat) {
     if (repeat === 'monthly') return addMonths(dateStr, 1);
     if (repeat === 'quarterly') return addMonths(dateStr, 3);
     if (repeat === 'yearly') return addMonths(dateStr, 12);
     return '';
+  }
+  // Completing a repeating reminder that is several periods overdue must
+  // land in the future, not step one period and stay overdue.
+  function advanceRepeat(dateStr, repeat, now) {
+    let next = nextRepeat(dateStr, repeat);
+    if (!next) return '';
+    const today = todayISO(now);
+    let guard = 0;
+    while (next <= today && guard++ < 1200) next = nextRepeat(next, repeat);
+    return next;
   }
   function oneOf(v, list, fallback) { return list.includes(v) ? v : fallback; }
   function isPlainObject(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
@@ -117,6 +171,21 @@
     return false;
   }
 
+  // Magic-byte signatures so a file cannot masquerade as another type
+  // (e.g. HTML renamed to .png) and corrupt/truncated base64 is rejected
+  // instead of being stored and failing later at open time.
+  function attachmentBytesOk(type, b64) {
+    let bin;
+    try { bin = atob(b64.slice(0, 64)); } catch (e) { return false; }
+    const b = i => bin.charCodeAt(i);
+    if (type === 'image/png') return b(0) === 0x89 && b(1) === 0x50 && b(2) === 0x4e && b(3) === 0x47;
+    if (type === 'image/jpeg') return b(0) === 0xff && b(1) === 0xd8 && b(2) === 0xff;
+    if (type === 'image/gif') return bin.startsWith('GIF8');
+    if (type === 'image/webp') return bin.startsWith('RIFF') && bin.slice(8, 12) === 'WEBP';
+    if (type === 'application/pdf') return bin.startsWith('%PDF');
+    if (type === 'text/plain') return !bin.includes('\u0000');
+    return false;
+  }
   function sanitizeAttachment(raw, budget) {
     if (!isPlainObject(raw)) return null;
     const name = str(raw.name, 160) || 'Attachment';
@@ -124,14 +193,25 @@
     const allowed = /^(image\/(png|jpeg|gif|webp)|application\/pdf|text\/plain)$/.test(type);
     if (!allowed) return null;
     let dataUrl = typeof raw.dataUrl === 'string' ? raw.dataUrl : '';
-    // Only accept inline data URLs whose declared type matches; never remote/script URLs.
+    let size = int(raw.size, 0, LIMITS.attachmentBytes);
+    // Only accept inline data URLs whose declared type matches the actual
+    // bytes; never remote/script URLs, never non-canonical base64.
     if (dataUrl) {
       const m = /^data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/i.exec(dataUrl);
       if (!m || m[1].toLowerCase() !== type) return null;
-      if (dataUrl.length > LIMITS.attachmentBytes * 1.4) return null;
-      if (budget) { budget.chars += dataUrl.length; if (budget.chars > LIMITS.totalAttachmentChars) dataUrl = ''; }
+      const b64 = m[2].replace(/\s+/g, '');
+      if (!b64 || b64.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(b64)) return null;
+      const decoded = (b64.length / 4) * 3 - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0);
+      if (decoded <= 0 || decoded > LIMITS.attachmentBytes) return null;
+      if (typeof atob === 'function' && !attachmentBytesOk(type, b64)) return null;
+      dataUrl = 'data:' + type + ';base64,' + b64;
+      size = decoded; // trust the bytes, not a declared size that may lie
+      if (budget) {
+        budget.chars += dataUrl.length;
+        if (budget.chars > LIMITS.totalAttachmentChars) { dataUrl = ''; budget.stripped = (budget.stripped || 0) + 1; }
+      }
     }
-    return { id: str(raw.id, 80) || uid('att'), name, type, size: int(raw.size, 0, LIMITS.attachmentBytes), dataUrl, kind: type.startsWith('image/') ? 'photo' : 'document', addedAt: validDate(String(raw.addedAt || '').slice(0, 10)) || todayISO(), note: str(raw.note, 300) };
+    return { id: str(raw.id, 80) || uid('att'), name, type, size, dataUrl, kind: type.startsWith('image/') ? 'photo' : 'document', addedAt: validDate(String(raw.addedAt || '').slice(0, 10)) || todayISO(), note: str(raw.note, 300) };
   }
   function sanitizeService(raw) {
     if (!isPlainObject(raw)) return null;
@@ -159,8 +239,8 @@
       replacementValue: num(raw.replacementValue),
       warrantyProvider: str(raw.warrantyProvider, 160), warrantyMonths, warrantyEnd,
       notes: str(raw.notes, LIMITS.notes), tags, service, attachments,
-      createdAt: str(raw.createdAt, 40) || new Date().toISOString(),
-      updatedAt: str(raw.updatedAt, 40) || new Date().toISOString()
+      createdAt: str(raw.createdAt, 40) || (budget && budget.nowISO) || new Date().toISOString(),
+      updatedAt: str(raw.updatedAt, 40) || (budget && budget.nowISO) || new Date().toISOString()
     };
   }
   function sanitizeReminder(raw, itemIds) {
@@ -178,7 +258,7 @@
   function sanitizeState(raw) {
     const base = emptyState();
     if (!isPlainObject(raw) || hasDangerousKey(raw)) return base;
-    const budget = { chars: 0 };
+    const budget = { chars: 0, nowISO: new Date().toISOString() };
     const items = dedupeIds((Array.isArray(raw.items) ? raw.items : []).slice(0, LIMITS.items).map(i => sanitizeItem(i, budget)).filter(Boolean));
     const itemIds = new Set(items.map(i => i.id));
     const names = (arr, fallback, cap) => {
@@ -215,15 +295,33 @@
   function emptyState() {
     return { version: VERSION, settings: { household: 'My Home', currency: 'USD', warnDays: 30, reducedMotion: false, pro: { status: 'none', keyHint: '', updatedAt: '' } }, rooms: DEFAULT_ROOMS.slice(), categories: DEFAULT_CATEGORIES.slice(), items: [], reminders: [], updatedAt: new Date().toISOString() };
   }
+  function summarizeState(state) {
+    let attachments = 0, attachmentsWithData = 0, serviceRecords = 0;
+    for (const i of state.items) {
+      serviceRecords += i.service.length;
+      for (const a of i.attachments) { attachments++; if (a.dataUrl) attachmentsWithData++; }
+    }
+    return { items: state.items.length, reminders: state.reminders.length, rooms: state.rooms.length,
+      categories: state.categories.length, attachments, attachmentsWithData,
+      metadataOnlyAttachments: attachments - attachmentsWithData, serviceRecords,
+      household: state.settings.household };
+  }
   function validateImport(raw) {
     if (!isPlainObject(raw)) return { ok: false, error: 'Backup must be a JSON object.' };
     if (hasDangerousKey(raw)) return { ok: false, error: 'Backup contains forbidden keys and was rejected.' };
     if (raw.app !== undefined && raw.app !== 'HomeForge') return { ok: false, error: 'This backup belongs to a different application.' };
     const data = isPlainObject(raw.data) ? raw.data : raw;
+    // A backup from a newer HomeForge may hold fields this version cannot
+    // read; refuse it plainly instead of silently dropping data.
+    const version = Math.max(int(raw.version, 0, 100000), int(data.version, 0, 100000));
+    if (version > VERSION) return { ok: false, error: 'This backup was made by a newer version of HomeForge (format ' + version + '). Update HomeForge first, then restore — nothing was changed.' };
     if (!Array.isArray(data.items)) return { ok: false, error: 'Backup has no items list.' };
     if (data.items.length > LIMITS.items) return { ok: false, error: 'Backup exceeds the item limit (' + LIMITS.items + ').' };
     const state = sanitizeState(data);
-    return { ok: true, state, dropped: data.items.length - state.items.length };
+    const summary = summarizeState(state);
+    return { ok: true, state, summary, exportedAt: str(raw.exportedAt, 40),
+      dropped: data.items.length - state.items.length,
+      droppedReminders: (Array.isArray(data.reminders) ? data.reminders.length : 0) - state.reminders.length };
   }
   function mergeStates(current, incoming) {
     const a = sanitizeState(current), b = sanitizeState(incoming);
@@ -262,7 +360,7 @@
   function dueList(state, now) {
     const out = [];
     const warn = state.settings.warnDays;
-    for (const r of state.reminders) if (!r.done) out.push({ kind: 'reminder', id: r.id, title: r.title, date: r.date, days: daysUntil(r.date, now), itemId: r.itemId, repeat: r.repeat });
+    for (const r of state.reminders) if (!r.done && daysUntil(r.date, now) <= warn) out.push({ kind: 'reminder', id: r.id, title: r.title, date: r.date, days: daysUntil(r.date, now), itemId: r.itemId, repeat: r.repeat });
     for (const i of state.items) {
       if (i.status === 'Disposed') continue;
       const w = warrantyState(i, warn, now);
@@ -274,6 +372,17 @@
     }
     return out.sort((a, b) => a.days - b.days);
   }
+  // One definition of 'needs attention' shared by Home, Items and Reports:
+  // warranty expiring/expired, or a service date due within the warning window.
+  function itemNeedsAttention(item, warnDays, now) {
+    if (item.status === 'Disposed') return false;
+    const w = warrantyState(item, warnDays, now);
+    if (w.key === 'expiring' || w.key === 'expired') return true;
+    return (item.service || []).some(sv => { const d = daysUntil(sv.nextDue, now); return d !== null && d <= (warnDays || 30); });
+  }
+  function needsAttention(state, now) {
+    return state.items.filter(i => itemNeedsAttention(i, state.settings.warnDays, now));
+  }
   function filterItems(state, f, now) {
     f = f || {};
     const q = str(f.query, 200).toLowerCase();
@@ -281,7 +390,8 @@
       if (f.room && i.room !== f.room) return false;
       if (f.category && i.category !== f.category) return false;
       if (f.status && i.status !== f.status) return false;
-      if (f.warranty && warrantyState(i, state.settings.warnDays, now).key !== f.warranty) return false;
+      if (f.warranty === 'attention') { if (!itemNeedsAttention(i, state.settings.warnDays, now)) return false; }
+      else if (f.warranty && warrantyState(i, state.settings.warnDays, now).key !== f.warranty) return false;
       if (q) {
         const hay = [i.name, i.brand, i.model, i.serial, i.barcode, i.room, i.category, i.location, i.store, i.notes, i.tags.join(' ')].join(' ').toLowerCase();
         if (!q.split(/\s+/).every(w => hay.includes(w))) return false;
@@ -306,14 +416,39 @@
     const rows = state.items.map(i => [i.name, i.room, i.category, i.brand, i.model, i.serial, i.barcode, i.quantity, i.condition, i.status, i.location, i.purchaseDate, i.purchasePrice, i.store, i.replacementValue, i.warrantyProvider, i.warrantyEnd, i.tags.join('; '), i.notes]);
     return [head].concat(rows).map(r => r.map(csvCell).join(',')).join('\r\n');
   }
+  // Spreadsheet dates arrive as ISO, YYYY/MM/DD, DD.MM.YYYY, or slash dates.
+  // Slash dates are read as MM/DD/YYYY unless the first part cannot be a
+  // month (>12), in which case they are DD/MM/YYYY.
+  function parseCSVDate(v) {
+    const t = String(v == null ? '' : v).trim();
+    if (validDate(t)) return t;
+    let m = /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(t) || /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(t);
+    if (m) {
+      const iso = m[1].length === 4
+        ? m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0')
+        : m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+      return validDate(iso);
+    }
+    m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t);
+    if (m) {
+      const a = +m[1], b = +m[2];
+      const month = a > 12 ? b : a, day = a > 12 ? a : b;
+      return validDate(m[3] + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0'));
+    }
+    return '';
+  }
   function parseCSV(text) {
     if (typeof text !== 'string' || text.length > 5000000) throw new Error('CSV file is too large or unreadable.');
+    text = text.replace(/^\uFEFF/, '');
+    // Many locales export semicolon-delimited CSV; detect from the header row.
+    const firstLine = text.slice(0, text.indexOf('\n') < 0 ? text.length : text.indexOf('\n'));
+    const delim = firstLine.includes(';') && !firstLine.includes(',') ? ';' : ',';
     const rows = []; let row = [], cell = '', quoted = false;
     for (let i = 0; i < text.length; i++) {
       const c = text[i];
       if (quoted) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; } else cell += c; }
       else if (c === '"') quoted = true;
-      else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === delim) { row.push(cell); cell = ''; }
       else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); cell = ''; if (row.some(x => x.trim())) rows.push(row); row = []; }
       else cell += c;
       if (rows.length > LIMITS.items + 1) throw new Error('CSV exceeds the item limit.');
@@ -327,7 +462,7 @@
     const budget = { chars: 0 };
     return rows.slice(1).map(r => {
       const g = k => col[k] >= 0 ? r[col[k]] : '';
-      return sanitizeItem({ name: g('name'), room: g('room'), category: g('category'), brand: g('brand'), model: g('model'), serial: g('serial'), barcode: g('barcode'), quantity: g('quantity'), condition: g('condition'), status: g('status'), location: g('location'), purchaseDate: g('purchaseDate'), purchasePrice: g('purchasePrice'), store: g('store'), replacementValue: g('replacementValue'), warrantyProvider: g('warrantyProvider'), warrantyEnd: g('warrantyEnd'), tags: String(g('tags') || '').split(';'), notes: g('notes') }, budget);
+      return sanitizeItem({ name: g('name'), room: g('room'), category: g('category'), brand: g('brand'), model: g('model'), serial: g('serial'), barcode: g('barcode'), quantity: g('quantity'), condition: g('condition'), status: g('status'), location: g('location'), purchaseDate: parseCSVDate(g('purchaseDate')), purchasePrice: g('purchasePrice'), store: g('store'), replacementValue: g('replacementValue'), warrantyProvider: g('warrantyProvider'), warrantyEnd: parseCSVDate(g('warrantyEnd')), tags: String(g('tags') || '').split(';'), notes: g('notes') }, budget);
     }).filter(Boolean);
   }
   function formatMoney(n, currency) {
@@ -348,5 +483,5 @@
       { id: uid('rem'), title: 'Clean refrigerator coils', date: addMonths(t, 2), itemId: s.items[0].id, repeat: 'yearly', done: false, notes: '' }];
     return sanitizeState(s);
   }
-  return { VERSION, LIMITS, STATUSES, CONDITIONS, REPEATS, FEATURES, licenseKeyCheckChar, validateLicenseKey, sanitizePro, isEntitled, uid, str, num, validDate, todayISO, daysUntil, addMonths, nextRepeat, sanitizeState, sanitizeItem, sanitizeAttachment, emptyState, validateImport, mergeStates, warrantyState, itemValue, serviceSpend, computeStats, dueList, filterItems, toCSV, parseCSV, formatMoney, sampleState, hasDangerousKey };
+  return { VERSION, LIMITS, addDays, advanceRepeat, summarizeState, itemNeedsAttention, needsAttention, parseCSVDate, STATUSES, CONDITIONS, REPEATS, FEATURES, licenseKeyCheckChar, validateLicenseKey, sanitizePro, isEntitled, uid, str, num, validDate, todayISO, daysUntil, addMonths, nextRepeat, sanitizeState, sanitizeItem, sanitizeAttachment, emptyState, validateImport, mergeStates, warrantyState, itemValue, serviceSpend, computeStats, dueList, filterItems, toCSV, parseCSV, formatMoney, sampleState, hasDangerousKey };
 });

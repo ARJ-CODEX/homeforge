@@ -36,6 +36,16 @@ Recorded during HomeForge 1.0.0 development (2026-12-16) for reuse across FORGE 
 - Confirmation buttons must name the outcome (“Delete item” / “Keep item”, “Discard changes” / “Keep editing”), never a generic “Yes, continue”.
 - Credits audit: A.R.J is the sole owner/author everywhere (UI, guide, README, LICENSE, package metadata, manifest); the canonical project URL is https://github.com/ARJ-CODEX/HomeForge and is linked from the app footer, Guide, Settings → About, README and GUIDE.md.
 
+## Robustness pass (2026-12-16)
+
+- A save function must return whether data really reached storage; success toasts after a quota failure are data loss in disguise. Roll back the in-memory change or keep the form open.
+- Destructive/replacing flows need three layers: preview (backup vs current), an automatic on-device safety snapshot, and Undo. Targeted undo (restore the exact record at its index) beats whole-state revert for single deletes.
+- "Today" is a local-calendar concept: UTC dates make warranties expire a day early/late depending on timezone. Date-only strings must pass through unchanged for tests/imports.
+- Due lists must only contain what is due within the warning window, but far-future reminders still need an All list or they become unmanageable.
+- Attachment trust: declared MIME type and size can lie; verify magic bytes + canonical base64 and derive size from decoded bytes. Budget overflow that strips file content must surface in the restore preview, never silently.
+- `cache.addAll` is atomic — one missing icon kills the whole offline install; precache independently. Generated native projects ship default launcher icons/white adaptive backgrounds unless the build replaces them.
+- Repeating reminders completed late must advance until future; snooze must count from today when overdue.
+
 ## Monetization architecture (2026-12-16)
 
 - Entitlements live in one `FEATURES` table in `core.js`: every shipped feature is `free`; planned Pro extras (cloud sync, automatic backups, multiple homes, advanced reports) are declared but not built or locked.

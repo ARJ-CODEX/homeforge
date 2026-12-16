@@ -5,6 +5,9 @@
   const KEY = 'homeforge.v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const AUTO_KEY = 'homeforge.v1.autobackup';
+  let loadWarning = '';
+  let unsaved = false;
   let state = load();
   let view = 'dashboard';
   let filters = { query: '', room: '', category: '', status: '', warranty: '', sort: 'updated', dir: 'desc' };
@@ -14,31 +17,87 @@
   const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); return t; };
 
   function load() {
+    let raw = null;
+    try { raw = localStorage.getItem(KEY); } catch (e) { /* storage unavailable */ }
+    if (!raw) return C.emptyState();
     try {
-      const raw = localStorage.getItem(KEY);
-      if (!raw) return C.emptyState();
       const parsed = JSON.parse(raw);
       const v = C.validateImport(parsed && parsed.data ? parsed : { app: 'HomeForge', data: parsed });
-      return v.ok ? v.state : C.emptyState();
-    } catch (e) { return C.emptyState(); }
+      if (v.ok) return v.state;
+      throw new Error(v.error);
+    } catch (e) {
+      // Never silently discard unreadable data: keep the original bytes
+      // under a rescue key so they can be recovered, and tell the user.
+      try { if (localStorage.getItem(KEY + '.corrupt') !== raw) localStorage.setItem(KEY + '.corrupt', raw); } catch (e2) { /* quota */ }
+      loadWarning = 'Your saved HomeForge data could not be read, so HomeForge started empty. The original data was preserved on this device for recovery — download a backup before adding new items, and do not clear app data.';
+      return C.emptyState();
+    }
   }
+  // Returns true only when the data really reached storage. Callers that
+  // report success must check this instead of claiming a save that failed.
   function save() {
     state.updatedAt = new Date().toISOString();
-    try { localStorage.setItem(KEY, JSON.stringify(state)); }
-    catch (e) { toast('Storage is full. Export a backup, then remove large attachments.', true); }
-    updateStorageInfo();
+    unsaved = true;
+    try {
+      const text = JSON.stringify(state);
+      localStorage.setItem(KEY, text);
+      unsaved = false;
+      if (text.length > 4200000) toast('Storage is nearly full (' + Math.round(text.length / 1048576 * 10) / 10 + ' MB). Download a backup and remove large attachments soon.', true);
+      updateStorageInfo();
+      return true;
+    } catch (e) {
+      updateStorageInfo();
+      toast('Could not save — storage is full. Your latest change is only in memory: download a backup now, then remove large attachments.', true, 'Download backup', downloadBackup);
+      return false;
+    }
+  }
+  function downloadBackup() {
+    download('homeforge-backup-' + C.todayISO() + '.json',
+      JSON.stringify({ app: 'HomeForge', version: C.VERSION, exportedAt: new Date().toISOString(), data: state }, null, 2));
+  }
+  // One automatic safety snapshot before destructive/replacing operations.
+  function autoSnapshot(label) {
+    try {
+      localStorage.setItem(AUTO_KEY, JSON.stringify({ label, at: new Date().toISOString(), data: state }));
+      return true;
+    } catch (e) { return false; }
+  }
+  function readAutoSnapshot() {
+    try {
+      const raw = localStorage.getItem(AUTO_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      const v = C.validateImport({ app: 'HomeForge', data: parsed.data });
+      return v.ok ? { label: String(parsed.label || 'previous data'), at: String(parsed.at || ''), state: v.state } : null;
+    } catch (e) { return null; }
+  }
+  function restoreAutoSnapshot() {
+    const snap = readAutoSnapshot();
+    if (!snap) { toast('No automatic safety backup is stored.', true); return; }
+    const before = state;
+    state = snap.state;
+    if (!save()) { state = before; return; }
+    try { localStorage.removeItem(AUTO_KEY); } catch (e) { /* ignore */ }
+    go('dashboard');
+    toast('Restored your data from before: ' + snap.label + '.');
   }
   function money(n) { return C.formatMoney(n, state.settings.currency); }
-  function toast(msg, isErr) {
-    const t = el('div', 'toast' + (isErr ? ' err' : ''), msg);
+  function toast(msg, isErr, actionLabel, actionFn) {
+    const t = el('div', 'toast' + (isErr ? ' err' : ''));
+    t.appendChild(el('span', '', msg));
+    if (actionLabel && actionFn) {
+      const b = el('button', 'btn small toast-action', actionLabel); b.type = 'button';
+      b.addEventListener('click', () => { t.remove(); actionFn(); });
+      t.appendChild(b);
+    }
     $('#toastRoot').appendChild(t);
-    later(() => t.remove(), 4200);
+    later(() => t.remove(), actionLabel ? 10000 : 4200);
   }
   function updateStorageInfo() {
     let bytes = 0;
     try { bytes = (localStorage.getItem(KEY) || '').length; } catch (e) { /* ignore */ }
     const n = $('#storageInfo');
-    if (n) n.textContent = state.items.length + ' items · ' + (bytes / 1024).toFixed(0) + ' KB on this device';
+    if (n) n.textContent = state.items.length + ' items · ' + (bytes / 1024).toFixed(0) + ' KB on this device' + (bytes > 4200000 ? ' · storage nearly full' : '');
   }
 
   const REPO_URL = 'https://github.com/ARJ-CODEX/HomeForge';
@@ -94,7 +153,16 @@
     main.appendChild(box);
     return box;
   }
-  function loadSample() { state = C.sampleState(); save(); render(); toast('Sample home loaded. Remove it any time in Settings → Delete all data.'); }
+  function loadSample() {
+    const hadData = state.items.length > 0;
+    if (hadData) autoSnapshot('loading the sample home');
+    const before = state;
+    state = C.sampleState();
+    if (!save()) { state = before; render(); return; }
+    render();
+    toast('Sample home loaded. Remove it any time in Settings → Delete all data.', false,
+      hadData ? 'Undo' : '', hadData ? restoreAutoSnapshot : null);
+  }
   function bars(title, map, red) {
     const card = el('section', 'card'); card.appendChild(el('h3', '', title));
     const entries = Object.entries(map).sort((a, b) => b[1] - a[1]).slice(0, 8);
@@ -120,20 +188,24 @@
       const done = el('button', 'btn small', 'Done'); done.type = 'button';
       done.addEventListener('click', () => completeReminder(d.id));
       const snooze = el('button', 'btn small ghost', 'Snooze 7 days'); snooze.type = 'button';
-      snooze.addEventListener('click', () => { const r = state.reminders.find(x => x.id === d.id); if (r) { r.date = C.addMonths(r.date, 0) && addDays(r.date, 7); save(); render(); toast('Reminder snoozed by 7 days.'); } });
+      snooze.addEventListener('click', () => { const r = state.reminders.find(x => x.id === d.id); if (r) { const base = r.date > C.todayISO() ? r.date : C.todayISO(); r.date = C.addDays(base, 7); if (save()) { render(); toast('Reminder snoozed until ' + r.date + '.'); } } });
       wrap.append(done, snooze);
     }
     act.appendChild(wrap);
     tr.append(when, title, kind, date, act);
     return tr;
   }
-  function addDays(dateStr, days) { const d = new Date(dateStr + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); }
   function completeReminder(id) {
     const r = state.reminders.find(x => x.id === id); if (!r) return;
-    const next = C.nextRepeat(r.date, r.repeat);
-    if (next) { r.date = next; toast('Done. Next occurrence: ' + next); }
-    else { r.done = true; toast('Reminder completed.'); }
-    save(); render();
+    const prevDate = r.date, prevDone = r.done;
+    const next = C.advanceRepeat(r.date, r.repeat);
+    if (next) r.date = next; else r.done = true;
+    if (!save()) { r.date = prevDate; r.done = prevDone; return; }
+    render();
+    toast(next ? 'Done. Next occurrence: ' + next : 'Reminder completed.', false, 'Undo', () => {
+      const x = state.reminders.find(y => y.id === id); if (!x) return;
+      x.date = prevDate; x.done = prevDone; if (save()) render();
+    });
   }
   function dueTable(list, limit) {
     const card = el('section', 'card');
@@ -174,7 +246,18 @@
     const cols = el('div', 'grid cols2'); cols.style.marginTop = '16px';
     cols.append(bars('Value by room', s.byRoom), bars('Value by category', s.byCategory, true));
     main.appendChild(cols);
-    const h = el('h2', '', 'Coming due'); h.style.color = 'var(--gold-l)'; main.appendChild(h);
+    const attention = C.needsAttention(state);
+    const h = el('h2', '', 'Needs attention'); h.style.color = 'var(--gold-l)'; main.appendChild(h);
+    const attBar = el('div', 'row-actions'); attBar.style.marginBottom = '10px';
+    attBar.append(chip(due.filter(d => d.days < 0).length + ' overdue', due.some(d => d.days < 0) ? 'red' : ''),
+      chip(due.filter(d => d.days >= 0).length + ' due within ' + state.settings.warnDays + ' days', 'warn'),
+      chip(attention.length + ' item' + (attention.length === 1 ? '' : 's') + ' with warranty/service attention', 'gold'));
+    if (attention.length) {
+      const viewAtt = el('button', 'btn small', 'View items needing attention'); viewAtt.type = 'button';
+      viewAtt.addEventListener('click', () => { filters.warranty = 'attention'; go('inventory'); });
+      attBar.appendChild(viewAtt);
+    }
+    main.appendChild(attBar);
     main.appendChild(dueTable(due, 8));
     const recent = state.items.slice().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 6);
     const h2 = el('h2', '', 'Recently updated'); h2.style.color = 'var(--gold-l)'; main.appendChild(h2);
@@ -223,7 +306,7 @@
     const search = document.createElement('input'); search.type = 'search'; search.value = filters.query;
     search.placeholder = 'Name, brand, serial, tag, note…'; search.setAttribute('aria-label', 'Search your items');
     let debounce = null;
-    search.addEventListener('input', () => { clearTimeout(debounce); debounce = later(() => { filters.query = search.value; refreshList(); }, 160); });
+    search.addEventListener('input', () => { clearTimeout(debounce); debounce = later(() => { filters.query = search.value; shown = 120; refreshList(); }, 160); });
     searchLab.appendChild(search); bar.appendChild(searchLab);
     const toggle = el('button', 'btn', ''); toggle.type = 'button';
     const panel = el('div', 'toolbar filters-panel');
@@ -238,12 +321,12 @@
     bar.appendChild(toggle);
     main.appendChild(bar);
     panel.append(
-      selectField('Room', filters.room, [['', 'All rooms']].concat(state.rooms.map(r => [r, r])), v => { filters.room = v; syncToggle(); refreshList(); }),
-      selectField('Category', filters.category, [['', 'All categories']].concat(state.categories.map(r => [r, r])), v => { filters.category = v; syncToggle(); refreshList(); }),
-      selectField('Status', filters.status, [['', 'All statuses']].concat(C.STATUSES.map(r => [r, r])), v => { filters.status = v; syncToggle(); refreshList(); }),
-      selectField('Warranty', filters.warranty, [['', 'Any warranty'], ['active', 'Active'], ['expiring', 'Expiring soon'], ['expired', 'Expired'], ['none', 'No date']], v => { filters.warranty = v; syncToggle(); refreshList(); }),
-      selectField('Sort by', filters.sort, [['updated', 'Last updated'], ['name', 'Name'], ['value', 'Value'], ['purchase', 'Purchase date'], ['warranty', 'Warranty end'], ['room', 'Room']], v => { filters.sort = v; syncToggle(); refreshList(); }),
-      selectField('Order', filters.dir, [['desc', 'Descending'], ['asc', 'Ascending']], v => { filters.dir = v; syncToggle(); refreshList(); })
+      selectField('Room', filters.room, [['', 'All rooms']].concat(state.rooms.map(r => [r, r])), v => { filters.room = v; shown = 120; syncToggle(); refreshList(); }),
+      selectField('Category', filters.category, [['', 'All categories']].concat(state.categories.map(r => [r, r])), v => { filters.category = v; shown = 120; syncToggle(); refreshList(); }),
+      selectField('Status', filters.status, [['', 'All statuses']].concat(C.STATUSES.map(r => [r, r])), v => { filters.status = v; shown = 120; syncToggle(); refreshList(); }),
+      selectField('Warranty', filters.warranty, [['', 'Any warranty'], ['active', 'Active'], ['expiring', 'Expiring soon'], ['expired', 'Expired'], ['none', 'No date'], ['attention', 'Needs attention (warranty/service)']], v => { filters.warranty = v; shown = 120; syncToggle(); refreshList(); }),
+      selectField('Sort by', filters.sort, [['updated', 'Last updated'], ['name', 'Name'], ['value', 'Value'], ['purchase', 'Purchase date'], ['warranty', 'Warranty end'], ['room', 'Room']], v => { filters.sort = v; shown = 120; syncToggle(); refreshList(); }),
+      selectField('Order', filters.dir, [['desc', 'Descending'], ['asc', 'Ascending']], v => { filters.dir = v; shown = 120; syncToggle(); refreshList(); })
     );
     const clear = el('button', 'btn ghost', 'Clear search & filters'); clear.type = 'button';
     clear.addEventListener('click', clearAll);
@@ -253,13 +336,24 @@
     const summary = el('p', 'muted'); summary.id = 'invSummary'; summary.setAttribute('aria-live', 'polite'); main.appendChild(summary);
     const holder = el('div'); holder.id = 'invHolder'; main.appendChild(holder);
     function clearAll() { filters = { query: '', room: '', category: '', status: '', warranty: '', sort: 'updated', dir: 'desc' }; $('#globalSearch').value = ''; render(); }
+    let shown = 120;
     function refreshList() {
       const list = C.filterItems(state, filters);
       const total = list.reduce((sum, i) => sum + C.itemValue(i), 0);
       summary.textContent = 'Showing ' + list.length + ' of ' + state.items.length + ' items' + (total ? ' · ' + money(total) + ' replacement value' : '') + '. Tap an item to view or edit it.';
       holder.textContent = '';
       if (!list.length) emptyState(holder, '▦', 'Nothing matches', 'No item matches this search and filter combination. Clear them to see everything again.', 'Clear search & filters', clearAll, 'Add an item', () => openEditor());
-      else holder.appendChild(itemGrid(list));
+      else {
+        // Cap the first paint so a very large inventory stays smooth;
+        // the rest is one tap away instead of thousands of DOM cards.
+        holder.appendChild(itemGrid(list.slice(0, shown)));
+        if (list.length > shown) {
+          const more = el('button', 'btn', 'Show more items (' + shown + ' of ' + list.length + ' shown)'); more.type = 'button';
+          more.style.marginTop = '14px';
+          more.addEventListener('click', () => { shown += 240; refreshList(); });
+          holder.appendChild(more);
+        }
+      }
     }
     refreshList();
   }
@@ -300,16 +394,35 @@
       main.appendChild(bar);
       main.appendChild(dueTable(due, 200));
     }
-    const done = state.reminders.filter(r => r.done);
-    if (done.length) {
-      const h = el('h2', '', 'Completed'); h.style.color = 'var(--gold-l)'; main.appendChild(h);
+    // Every reminder stays visible and manageable here, including ones due
+    // far beyond the warning window (they are not 'due' yet, so they do not
+    // belong in the table above or on Home).
+    if (state.reminders.length) {
+      const h = el('h2', '', 'All reminders'); h.style.color = 'var(--gold-l)'; main.appendChild(h);
       const card = el('div', 'card');
-      done.forEach(r => {
-        const row = el('div', 'row-actions'); row.style.justifyContent = 'space-between'; row.style.padding = '6px 0';
-        row.appendChild(el('span', '', r.title + ' · ' + r.date));
+      state.reminders.slice().sort((a, b) => (a.done - b.done) || a.date.localeCompare(b.date)).forEach(r => {
+        const row = el('div', 'row-actions reminder-row');
+        const label = el('span', 'reminder-label', r.title + ' · ' + r.date +
+          (r.repeat !== 'none' ? ' · repeats ' + r.repeat : '') + (r.done ? ' · completed' : ''));
+        row.appendChild(label);
+        const actions = el('div', 'row-actions');
+        if (!r.done) {
+          const doneBtn = el('button', 'btn small ghost', 'Done'); doneBtn.type = 'button';
+          doneBtn.addEventListener('click', () => completeReminder(r.id));
+          actions.appendChild(doneBtn);
+        }
+        const edit = el('button', 'btn small ghost', 'Edit'); edit.type = 'button';
+        edit.addEventListener('click', () => openReminderEditor(r));
         const del = el('button', 'btn small ghost', 'Delete'); del.type = 'button';
-        del.addEventListener('click', () => { state.reminders = state.reminders.filter(x => x.id !== r.id); save(); render(); });
-        row.appendChild(del); card.appendChild(row);
+        del.addEventListener('click', () => {
+          const idx = state.reminders.findIndex(x => x.id === r.id);
+          const removed = state.reminders[idx];
+          state.reminders = state.reminders.filter(x => x.id !== r.id);
+          if (!save()) { state.reminders.splice(idx, 0, removed); return; }
+          render();
+          toast('Reminder deleted.', false, 'Undo', () => { state.reminders.splice(Math.min(idx, state.reminders.length), 0, removed); if (save()) render(); });
+        });
+        actions.append(edit, del); row.appendChild(actions); card.appendChild(row);
       });
       main.appendChild(card);
     }
@@ -370,7 +483,7 @@
     const table = el('table'); const hr = document.createElement('tr');
     ['Item', 'Room', 'Category', 'Brand / model', 'Serial', 'Purchased', 'Price', 'Replacement', 'Warranty end'].forEach(h => hr.appendChild(el('th', '', h)));
     table.appendChild(hr);
-    for (const i of C.filterItems(state, { sort: 'room', dir: 'asc' })) {
+    for (const i of C.filterItems(state, { sort: 'room', dir: 'asc' }).filter(x => x.status !== 'Disposed')) {
       const tr = document.createElement('tr');
       [i.name + (i.quantity > 1 ? ' ×' + i.quantity : ''), i.room, i.category, [i.brand, i.model].filter(Boolean).join(' '), i.serial, i.purchaseDate, money(i.purchasePrice), money(C.itemValue(i)), i.warrantyEnd].forEach(v => tr.appendChild(el('td', '', v || '—')));
       table.appendChild(tr);
@@ -400,23 +513,41 @@
     card.appendChild(form);
     const saveBtn = el('button', 'btn primary', 'Save settings'); saveBtn.type = 'button'; saveBtn.style.marginTop = '14px';
     saveBtn.addEventListener('click', () => {
-      state.settings = C.sanitizeState({ ...state, settings: { ...state.settings, household: household.value, currency: currency.value, warnDays: warn.value, reducedMotion: motion.checked } }).settings;
-      save(); render(); toast('Settings saved.');
+      if (!/^[A-Za-z]{3}$/.test(currency.value.trim())) { toast('Currency must be a 3-letter code such as USD, EUR or GBP.', true); currency.focus(); return; }
+      const warnDays = parseInt(warn.value, 10);
+      if (!Number.isFinite(warnDays) || warnDays < 1 || warnDays > 365) { toast('Warning days must be between 1 and 365.', true); warn.focus(); return; }
+      state.settings = C.sanitizeState({ ...state, settings: { ...state.settings, household: household.value, currency: currency.value, warnDays, reducedMotion: motion.checked } }).settings;
+      if (save()) { render(); toast('Settings saved.'); }
     });
     card.appendChild(saveBtn); main.appendChild(card);
 
     const data = el('section', 'card'); data.style.marginTop = '16px';
     data.append(el('h2', '', 'Backup and transfer'),
       el('p', 'muted', 'Your data lives only on this device, so download a backup regularly and keep it somewhere safe. A backup file (JSON) includes everything — items, service history, reminders and attachments — and can be restored on a new phone or computer. A spreadsheet (CSV) is for viewing in Excel/Sheets and does not include attachments.'),
-      el('p', 'muted', 'Restoring: “Replace” swaps your current data for the backup; “Merge” adds the backup to what you already have.'));
+      el('p', 'muted', 'Restoring first shows a preview of the backup next to your current data — nothing changes until you choose Replace or Merge there. Before either is applied, HomeForge keeps one automatic safety backup of your current data on this device so you can undo.'));
     const bar = el('div', 'row-actions');
     const mk = (label, cls, fn) => { const b = el('button', 'btn ' + cls, label); b.type = 'button'; b.addEventListener('click', fn); bar.appendChild(b); return b; };
-    mk('Download backup (JSON)', 'primary', () => download('homeforge-backup.json', JSON.stringify({ app: 'HomeForge', version: C.VERSION, exportedAt: new Date().toISOString(), data: state }, null, 2)));
-    mk('Download spreadsheet (CSV)', '', () => download('homeforge-inventory.csv', C.toCSV(state), 'text/csv'));
-    mk('Restore backup — replace', '', () => importJSON(false));
-    mk('Restore backup — merge', '', () => importJSON(true));
-    mk('Add items from spreadsheet (CSV)', '', importCSV);
-    data.appendChild(bar); main.appendChild(data);
+    mk('Download backup (JSON)', 'primary', downloadBackup);
+    mk('Download spreadsheet (CSV)', '', () => download('homeforge-inventory-' + C.todayISO() + '.csv', C.toCSV(state), 'text/csv'));
+    mk('Restore backup…', '', importJSON);
+    mk('Add items from spreadsheet (CSV)…', '', importCSV);
+    data.appendChild(bar);
+    const snap = readAutoSnapshot();
+    if (snap) {
+      const sum = C.summarizeState(snap.state);
+      data.appendChild(el('p', 'muted', 'Automatic safety backup available: your data from before ' + snap.label +
+        (snap.at ? ' (' + snap.at.slice(0, 16).replace('T', ' ') + ')' : '') + ' — ' + sum.items + ' items, ' + sum.reminders + ' reminders.'));
+      const snapBar = el('div', 'row-actions');
+      const restoreSnap = el('button', 'btn', 'Undo — restore safety backup'); restoreSnap.type = 'button';
+      restoreSnap.addEventListener('click', () => confirmDialog('Restore safety backup?',
+        'This replaces your current ' + state.items.length + ' items with the ' + sum.items + ' items from before ' + snap.label + '.',
+        restoreAutoSnapshot, ['Restore safety backup', 'Keep current data']));
+      const dlSnap = el('button', 'btn ghost', 'Download safety backup'); dlSnap.type = 'button';
+      dlSnap.addEventListener('click', () => download('homeforge-safety-backup-' + C.todayISO() + '.json',
+        JSON.stringify({ app: 'HomeForge', version: C.VERSION, exportedAt: snap.at, data: snap.state }, null, 2)));
+      snapBar.append(restoreSnap, dlSnap); data.appendChild(snapBar);
+    }
+    main.appendChild(data);
 
     const lists = el('div', 'grid cols2'); lists.style.marginTop = '16px';
     lists.append(listManager('Rooms', 'rooms'), listManager('Categories', 'categories'));
@@ -430,6 +561,11 @@
     repo.append(document.createTextNode('Project page: '));
     const repoLink = el('a', '', 'github.com/ARJ-CODEX/HomeForge'); repoLink.href = REPO_URL; repoLink.target = '_blank'; repoLink.rel = 'noopener';
     repo.appendChild(repoLink); about.appendChild(repo);
+    if (deferredInstall) {
+      const install = el('button', 'btn primary small', 'Install HomeForge on this device'); install.type = 'button';
+      install.addEventListener('click', async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); });
+      about.appendChild(install);
+    }
     const diag = el('button', 'btn ghost small', 'Check app health'); diag.type = 'button';
     diag.addEventListener('click', () => { const r = runSelfTest(); toast(r, r.startsWith('FAIL')); });
     about.appendChild(diag); main.appendChild(about);
@@ -441,7 +577,15 @@
     const sampleBtn = el('button', 'btn ghost', 'Load sample home'); sampleBtn.type = 'button';
     sampleBtn.addEventListener('click', () => confirmDialog('Load sample home?', 'This replaces your current data with sample items. Download a backup first if you need your records.', loadSample, ['Load sample', 'Cancel']));
     const deleteBtn = el('button', 'btn danger', 'Delete all data'); deleteBtn.type = 'button';
-    deleteBtn.addEventListener('click', () => confirmDialog('Delete all HomeForge data?', 'Every item, reminder and attachment on this device will be permanently deleted. This cannot be undone.', () => { state = C.emptyState(); filters.query = ''; $('#globalSearch').value = ''; save(); go('dashboard'); toast('All data deleted.'); }, ['Delete all data', 'Cancel']));
+    deleteBtn.addEventListener('click', () => confirmDialog('Delete all HomeForge data?', 'Every item, reminder and attachment on this device will be deleted. HomeForge keeps one automatic safety backup on this device so you can undo, but download a backup file first for real safety.', () => {
+      const hadData = state.items.length > 0;
+      if (hadData) autoSnapshot('deleting all data');
+      const before = state;
+      state = C.emptyState(); filters.query = ''; $('#globalSearch').value = '';
+      if (!save()) { state = before; render(); return; }
+      go('dashboard');
+      toast('All data deleted.', false, hadData ? 'Undo' : '', hadData ? restoreAutoSnapshot : null);
+    }, ['Delete all data', 'Cancel']));
     dangerBar.append(sampleBtn, deleteBtn); danger.appendChild(dangerBar); main.appendChild(danger);
   }
   function proSection() {
@@ -510,7 +654,11 @@
       del.addEventListener('click', () => {
         if (count) { toast('Move the ' + count + ' item(s) first — a ' + singular + ' in use cannot be removed.', true); return; }
         if (state[key].length <= 1) { toast('Keep at least one ' + singular + '.', true); return; }
-        state[key] = state[key].filter(x => x !== name); save(); render();
+        const idx = state[key].indexOf(name);
+        state[key] = state[key].filter(x => x !== name);
+        if (!save()) { state[key].splice(idx, 0, name); return; }
+        render();
+        toast(title.slice(0, -1) + ' removed.', false, 'Undo', () => { state[key].splice(Math.min(idx, state[key].length), 0, name); if (save()) render(); });
       });
       actions.append(rename, del); row.appendChild(actions); card.appendChild(row);
     }
@@ -525,16 +673,55 @@
     addRow.append(input, add); card.appendChild(addRow);
     return card;
   }
-  function importJSON(merge) {
+  function summaryLine(sum) {
+    return sum.items + ' items · ' + sum.reminders + ' reminders · ' + sum.serviceRecords + ' service records · ' +
+      sum.attachments + ' attachments' + (sum.metadataOnlyAttachments ? ' (' + sum.metadataOnlyAttachments + ' without file content)' : '') +
+      ' · ' + sum.rooms + ' rooms';
+  }
+  function applyImported(nextState, label, successMsg) {
+    const snapshotOk = state.items.length ? autoSnapshot(label) : true;
+    const before = state;
+    state = nextState;
+    if (!save()) { state = before; render(); return false; }
+    go('dashboard');
+    toast(successMsg + (snapshotOk && before.items.length ? ' Your previous data is kept as an automatic safety backup in Settings.' : ''),
+      false, before.items.length && snapshotOk ? 'Undo' : '', before.items.length && snapshotOk ? restoreAutoSnapshot : null);
+    return true;
+  }
+  function importJSON() {
     filePicker('.json,application/json', file => {
       if (file.size > 20000000) { toast('Backup file is too large.', true); return; }
       file.text().then(text => {
         let parsed; try { parsed = JSON.parse(text); } catch (e) { toast('That file is not valid JSON.', true); return; }
         const v = C.validateImport(parsed);
         if (!v.ok) { toast(v.error, true); return; }
-        const apply = () => { state = merge ? C.mergeStates(state, v.state) : v.state; save(); go('dashboard'); toast('Imported ' + v.state.items.length + ' items' + (v.dropped ? ' (' + v.dropped + ' invalid records dropped)' : '') + '.'); };
-        if (merge || !state.items.length) apply();
-        else confirmDialog('Replace current data?', 'Restoring will replace your ' + state.items.length + ' current items with ' + v.state.items.length + ' items from the backup.', apply, ['Replace data', 'Keep current data']);
+        const current = C.summarizeState(state);
+        const overlap = v.state.items.filter(i => state.items.some(x => x.id === i.id)).length;
+        openModal('Restore backup — preview', (body, entry) => {
+          body.appendChild(el('p', '', 'Nothing has changed yet. Check the backup, then choose how to restore it.'));
+          const dl = el('dl', 'kv');
+          const rows = [['Backup file', file.name],
+            ['Made', v.exportedAt ? v.exportedAt.slice(0, 16).replace('T', ' ') : 'Unknown'],
+            ['Household in backup', v.summary.household],
+            ['Backup contains', summaryLine(v.summary)],
+            ['Your current data', summaryLine(current)],
+            ['Same items in both', overlap + ' (Merge keeps the backup version of these)']];
+          if (v.dropped || v.droppedReminders) rows.push(['Invalid records skipped', v.dropped + ' items, ' + v.droppedReminders + ' reminders']);
+          if (v.summary.metadataOnlyAttachments) rows.push(['Attachments without content', v.summary.metadataOnlyAttachments + ' attachment records have no file content stored (storage limit when the backup was made) and will restore as name-only records.']);
+          for (const [k, val] of rows) dl.append(el('dt', '', k), el('dd', '', val));
+          body.appendChild(dl);
+          body.appendChild(el('p', 'muted', 'Replace swaps your current data for the backup, including its household name and settings. Merge adds the backup to your current data and keeps your current settings. Either way, your current data is first kept as an automatic safety backup on this device so you can undo.'));
+          const foot = el('div', 'modal-foot');
+          const cancel = el('button', 'btn ghost', 'Cancel'); cancel.type = 'button';
+          cancel.addEventListener('click', () => entry.close());
+          const dlBtn = el('button', 'btn', 'Download current backup first'); dlBtn.type = 'button';
+          dlBtn.addEventListener('click', downloadBackup);
+          const mergeBtn = el('button', 'btn', 'Merge into current data'); mergeBtn.type = 'button';
+          mergeBtn.addEventListener('click', () => { entry.close(); applyImported(C.mergeStates(state, v.state), 'merging a backup', 'Merged ' + v.state.items.length + ' items from the backup.'); });
+          const replaceBtn = el('button', 'btn danger', 'Replace current data'); replaceBtn.type = 'button';
+          replaceBtn.addEventListener('click', () => { entry.close(); applyImported(v.state, 'restoring a backup (replace)', 'Restored ' + v.state.items.length + ' items from the backup.'); });
+          foot.append(cancel, dlBtn, mergeBtn, replaceBtn); body.appendChild(foot);
+        }, { wide: true });
       }).catch(() => toast('Could not read that file.', true));
     });
   }
@@ -544,8 +731,22 @@
       file.text().then(text => {
         let items; try { items = C.parseCSV(text); } catch (e) { toast(e.message, true); return; }
         if (!items.length) { toast('No valid items found in that CSV.', true); return; }
-        state = C.mergeStates(state, { ...C.emptyState(), items });
-        save(); go('inventory'); toast('Imported ' + items.length + ' items from CSV.');
+        openModal('Add items from spreadsheet — preview', (body, entry) => {
+          body.appendChild(el('p', '', items.length + ' items will be added to your current ' + state.items.length + ' items. Spreadsheets carry item details only — no photos, documents or service history. Dates are read as YYYY-MM-DD, MM/DD/YYYY (or DD/MM/YYYY when the first number is over 12), DD.MM.YYYY or YYYY/MM/DD.'));
+          const list = el('ul', 'preview-list');
+          items.slice(0, 12).forEach(i => list.appendChild(el('li', '', i.name + ' — ' + i.room + ' · ' + i.category)));
+          if (items.length > 12) list.appendChild(el('li', '', '…and ' + (items.length - 12) + ' more'));
+          body.appendChild(list);
+          const foot = el('div', 'modal-foot');
+          const cancel = el('button', 'btn ghost', 'Cancel'); cancel.type = 'button';
+          cancel.addEventListener('click', () => entry.close());
+          const add = el('button', 'btn primary', 'Add ' + items.length + ' items'); add.type = 'button';
+          add.addEventListener('click', () => {
+            entry.close();
+            if (applyImported(C.mergeStates(state, { ...C.emptyState(), items }), 'adding items from a spreadsheet', 'Imported ' + items.length + ' items from CSV.')) go('inventory');
+          });
+          foot.append(cancel, add); body.appendChild(foot);
+        }, { wide: true });
       }).catch(() => toast('Could not read that file.', true));
     });
   }
@@ -562,6 +763,7 @@
     head.append(backBtn, el('h2', '', title), closeBtn);
     const body = el('div');
     modal.append(head, body); back.appendChild(modal);
+    const previouslyFocused = document.activeElement;
     const entry = { back, dirty: () => false, close: null };
     const requestClose = () => {
       if (entry.dirty()) confirmDialog('Discard unsaved changes?', 'You have unsaved changes in this form. Discard them?', () => doClose(), ['Discard changes', 'Keep editing']);
@@ -570,8 +772,18 @@
     const doClose = () => {
       back.remove();
       modalStack = modalStack.filter(m => m !== entry);
+      if (previouslyFocused && previouslyFocused.focus && document.contains(previouslyFocused)) previouslyFocused.focus();
       if (opts.onClose) opts.onClose();
     };
+    back.addEventListener('keydown', e => {
+      if (e.key !== 'Tab') return;
+      const focusables = [...modal.querySelectorAll('button:not([disabled]), input, select, textarea, a[href], summary')]
+        .filter(n => n.offsetParent !== null || n === document.activeElement);
+      if (!focusables.length) return;
+      const first = focusables[0], last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
     entry.close = doClose; entry.requestClose = requestClose;
     backBtn.addEventListener('click', requestClose);
     closeBtn.addEventListener('click', requestClose);
@@ -683,18 +895,45 @@
       const foot = el('div', 'modal-foot');
       const cancel = el('button', 'btn ghost', 'Cancel'); cancel.type = 'button';
       cancel.addEventListener('click', () => entry.requestClose());
-      const saveBtn = el('button', 'btn primary', existing ? 'Save changes' : 'Add item'); saveBtn.type = 'button';
-      saveBtn.addEventListener('click', () => {
+      const doSave = (addAnother, skipDuplicateCheck) => {
         if (!C.str(f.name.input.value, 200)) { toast('Give the item a name first.', true); f.name.input.focus(); return; }
+        if (f.purchaseDate.input.value && f.warrantyEnd.input.value && f.warrantyEnd.input.value < f.purchaseDate.input.value) {
+          toast('The warranty end date is before the purchase date — check both dates.', true); f.warrantyEnd.input.focus(); return;
+        }
+        if (!existing && !skipDuplicateCheck) {
+          const serial = C.str(f.serial.input.value, 120).toLowerCase();
+          const dup = state.items.find(i => (serial && i.serial.toLowerCase() === serial) ||
+            (i.name.toLowerCase() === C.str(f.name.input.value, 200).toLowerCase() && i.room === f.room.input.value));
+          if (dup) {
+            confirmDialog('Possible duplicate', '“' + dup.name + '” already exists in ' + dup.room +
+              (serial && dup.serial.toLowerCase() === serial ? ' with the same serial number' : '') +
+              '. Add this as a separate item anyway?',
+              () => doSave(addAnother, true), ['Add anyway', 'Keep editing']);
+            return;
+          }
+        }
         const cleaned = C.sanitizeItem({ ...collect(), updatedAt: new Date().toISOString() }, { chars: 0 });
-        if (existing) state.items = state.items.map(i => i.id === existing.id ? cleaned : i);
-        else state.items.unshift(cleaned);
+        const before = state;
+        if (existing) state = { ...state, items: state.items.map(i => i.id === existing.id ? cleaned : i) };
+        else state = { ...state, items: [cleaned].concat(state.items) };
         state = C.sanitizeState(state);
-        save(); entry.close(); render();
+        if (!save()) { state = before; return; } // keep the form open; nothing was stored
+        entry.close(); render();
         toast(existing ? 'Item saved.' : 'Item added to ' + cleaned.room + '.');
-        if (!existing) openItem(cleaned.id);
-      });
-      foot.append(cancel, saveBtn); body.appendChild(foot);
+        if (addAnother) openEditor();
+        else if (!existing) openItem(cleaned.id);
+      };
+      const saveBtn = el('button', 'btn primary', existing ? 'Save changes' : 'Add item'); saveBtn.type = 'button';
+      saveBtn.addEventListener('click', () => doSave(false));
+      foot.append(cancel, saveBtn);
+      if (!existing) {
+        const another = el('button', 'btn', 'Add & add another'); another.type = 'button';
+        another.addEventListener('click', () => doSave(true));
+        foot.appendChild(another);
+      }
+      body.appendChild(foot);
+      // Quick add: name + Enter is enough for a first record.
+      f.name.input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doSave(false); } });
     }, { wide: true });
   }
 
@@ -724,9 +963,17 @@
           const tr = document.createElement('tr');
           [s.date, s.type + (s.notes ? ' — ' + s.notes : ''), s.provider, money(s.cost), s.nextDue].forEach(v => tr.appendChild(el('td', '', v || '—')));
           const td = el('td'); const del = el('button', 'btn small ghost', 'Delete'); del.type = 'button';
-          del.addEventListener('click', () => confirmDialog('Delete service record?', s.type + ' on ' + (s.date || 'unknown date') + ' will be removed.', () => {
-            const it = state.items.find(i => i.id === id); it.service = it.service.filter(x => x.id !== s.id); it.updatedAt = new Date().toISOString();
-            save(); render(); refresh();
+          del.addEventListener('click', () => confirmDialog('Delete service record?', s.type + ' on ' + (s.date || 'unknown date') + ' will be removed. You can undo straight after.', () => {
+            const it = state.items.find(i => i.id === id);
+            const idx = it.service.findIndex(x => x.id === s.id);
+            it.service = it.service.filter(x => x.id !== s.id); it.updatedAt = new Date().toISOString();
+            if (!save()) { it.service.splice(idx, 0, s); return; }
+            render(); refresh();
+            toast('Service record deleted.', false, 'Undo', () => {
+              const x = state.items.find(i => i.id === id); if (!x) return;
+              x.service.splice(Math.min(idx, x.service.length), 0, s);
+              if (save()) { render(); if (!modalStack.length) openItem(id); }
+            });
           }, ['Delete', 'Keep']));
           td.appendChild(del); tr.appendChild(td); table.appendChild(tr);
         });
@@ -750,9 +997,17 @@
             actions.appendChild(open);
           }
           const del = el('button', 'btn small ghost', 'Delete'); del.type = 'button';
-          del.addEventListener('click', () => confirmDialog('Delete attachment?', a.name + ' will be removed from this item.', () => {
-            const it = state.items.find(i => i.id === id); it.attachments = it.attachments.filter(x => x.id !== a.id);
-            save(); render(); refresh();
+          del.addEventListener('click', () => confirmDialog('Delete attachment?', a.name + ' will be removed from this item. You can undo straight after.', () => {
+            const it = state.items.find(i => i.id === id);
+            const idx = it.attachments.findIndex(x => x.id === a.id);
+            it.attachments = it.attachments.filter(x => x.id !== a.id);
+            if (!save()) { it.attachments.splice(idx, 0, a); return; }
+            render(); refresh();
+            toast('Attachment deleted.', false, 'Undo', () => {
+              const x = state.items.find(i => i.id === id); if (!x) return;
+              x.attachments.splice(Math.min(idx, x.attachments.length), 0, a);
+              if (save()) { render(); if (!modalStack.length) openItem(id); }
+            });
           }, ['Delete', 'Keep']));
           actions.appendChild(del); card.appendChild(actions); grid.appendChild(card);
         });
@@ -766,13 +1021,22 @@
       const dup = el('button', 'btn ghost', 'Duplicate'); dup.type = 'button';
       dup.addEventListener('click', () => {
         const copy = C.sanitizeItem({ ...JSON.parse(JSON.stringify(item)), id: C.uid('item'), name: item.name + ' (copy)', serial: '', updatedAt: new Date().toISOString() }, { chars: 0 });
-        state.items.unshift(copy); state = C.sanitizeState(state); save(); entry.close(); render(); toast('Item duplicated.');
+        const beforeDup = state; state = C.sanitizeState({ ...state, items: [copy].concat(state.items) }); if (!save()) { state = beforeDup; return; } entry.close(); render(); toast('Item duplicated.');
       });
       const del = el('button', 'btn danger', 'Delete item'); del.type = 'button';
-      del.addEventListener('click', () => confirmDialog('Delete this item?', item.name + ' and its service history and attachments will be permanently deleted.', () => {
+      del.addEventListener('click', () => confirmDialog('Delete this item?', item.name + ' and its service history and attachments will be deleted. You can undo straight after.', () => {
+        const idx = state.items.findIndex(i => i.id === id);
+        const removed = state.items[idx];
+        const linked = state.reminders.filter(r => r.itemId === id).map(r => r.id);
         state.items = state.items.filter(i => i.id !== id);
         state.reminders.forEach(r => { if (r.itemId === id) r.itemId = ''; });
-        save(); entry.close(); render(); toast('Item deleted.');
+        if (!save()) { state.items.splice(idx, 0, removed); state.reminders.forEach(r => { if (linked.includes(r.id)) r.itemId = id; }); return; }
+        entry.close(); render();
+        toast('Item deleted.', false, 'Undo', () => {
+          state.items.splice(Math.min(idx, state.items.length), 0, removed);
+          state.reminders.forEach(r => { if (linked.includes(r.id)) r.itemId = id; });
+          if (save()) render();
+        });
       }, ['Delete item', 'Keep item']));
       const edit = el('button', 'btn primary', 'Edit item'); edit.type = 'button';
       edit.addEventListener('click', () => { entry.close(); openEditor(item); });
@@ -781,20 +1045,66 @@
       foot.append(edit, close, dup, del); body.appendChild(foot);
     }, { wide: true });
   }
+  function attachmentType(file) {
+    if (file.type) return file.type.toLowerCase() === 'image/jpg' ? 'image/jpeg' : file.type.toLowerCase();
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    return { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', pdf: 'application/pdf', txt: 'text/plain' }[ext] || '';
+  }
+  function storeAttachment(itemId, refresh, name, type, dataUrl, note) {
+    const it = state.items.find(i => i.id === itemId); if (!it) return;
+    if (it.attachments.length >= C.LIMITS.attachmentsPerItem) { toast('This item already has 20 attachments.', true); return; }
+    const att = C.sanitizeAttachment({ name, type, dataUrl, addedAt: C.todayISO(), note }, { chars: 0 });
+    if (!att || !att.dataUrl) { toast('That file could not be stored — it may be corrupt or an unsupported type. Use PNG, JPEG, GIF, WebP, PDF or plain text.', true); return; }
+    let stored = 0;
+    try { stored = (localStorage.getItem(KEY) || '').length; } catch (e) { /* ignore */ }
+    if (stored + att.dataUrl.length > 4600000) {
+      toast('Not enough local storage for this file. Download a backup, then remove large attachments before adding more.', true, 'Download backup', downloadBackup);
+      return;
+    }
+    it.attachments.push(att); it.updatedAt = new Date().toISOString();
+    if (!save()) { it.attachments = it.attachments.filter(x => x.id !== att.id); return; }
+    render(); refresh();
+    toast(note ? 'Attachment added (' + note + ').' : 'Attachment added.');
+  }
   function addAttachment(itemId, refresh) {
     filePicker('image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain', file => {
-      if (file.size > C.LIMITS.attachmentBytes) { toast('File is larger than 1.5 MB. Attach a smaller copy; keep the original in your files.', true); return; }
-      const reader = new FileReader();
-      reader.onerror = () => toast('Could not read that file.', true);
-      reader.onload = () => {
-        const it = state.items.find(i => i.id === itemId); if (!it) return;
-        if (it.attachments.length >= C.LIMITS.attachmentsPerItem) { toast('This item already has 20 attachments.', true); return; }
-        const att = C.sanitizeAttachment({ name: file.name, type: file.type, size: file.size, dataUrl: String(reader.result || ''), addedAt: C.todayISO() }, { chars: 0 });
-        if (!att || !att.dataUrl) { toast('That file type is not supported. Use PNG, JPEG, GIF, WebP, PDF or plain text.', true); return; }
-        it.attachments.push(att); it.updatedAt = new Date().toISOString();
-        save(); render(); refresh(); toast('Attachment added.');
+      const type = attachmentType(file);
+      if (!/^(image\/(png|jpeg|gif|webp)|application\/pdf|text\/plain)$/.test(type)) {
+        toast('That file type is not supported. Use PNG, JPEG, GIF, WebP, PDF or plain text.', true); return;
+      }
+      const readAsDataUrl = (blob, name, blobType, note) => {
+        const reader = new FileReader();
+        reader.onerror = () => toast('Could not read that file.', true);
+        reader.onload = () => storeAttachment(itemId, refresh, name, blobType, String(reader.result || ''), note);
+        reader.readAsDataURL(blob);
       };
-      reader.readAsDataURL(file);
+      if (type.startsWith('image/') && type !== 'image/gif') {
+        // Large phone photos are scaled down to a clear, storage-friendly
+        // copy instead of being rejected outright.
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const maxSide = 1600;
+          const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+          if (scale === 1 && file.size <= C.LIMITS.attachmentBytes) { readAsDataUrl(file, file.name, type, ''); return; }
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob(blob => {
+            if (blob && blob.size <= C.LIMITS.attachmentBytes) {
+              readAsDataUrl(blob, file.name.replace(/\.[^.]+$/, '') + '.jpg', 'image/jpeg', 'scaled-down copy; keep the original in your files');
+            } else if (file.size <= C.LIMITS.attachmentBytes) readAsDataUrl(file, file.name, type, '');
+            else toast('That image is too large to store even scaled down. Attach a smaller copy; keep the original in your files.', true);
+          }, 'image/jpeg', 0.82);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); toast('That image could not be read — it may be corrupt.', true); };
+        img.src = url;
+        return;
+      }
+      if (file.size > C.LIMITS.attachmentBytes) { toast('File is larger than 1.5 MB. Attach a smaller copy; keep the original in your files.', true); return; }
+      readAsDataUrl(file, file.name, type, '');
     });
   }
   function openServiceEditor(itemId, refresh) {
@@ -815,35 +1125,45 @@
       const saveBtn = el('button', 'btn primary', 'Save record'); saveBtn.type = 'button';
       saveBtn.addEventListener('click', () => {
         const it = state.items.find(i => i.id === itemId); if (!it) return;
+        if (date.input.value && nextDue.input.value && nextDue.input.value < date.input.value) {
+          toast('The next due date is before the service date — check both dates.', true); nextDue.input.focus(); return;
+        }
+        const before = state;
         it.service.push({ id: C.uid('svc'), date: date.input.value, type: type.input.value || 'Service', provider: provider.input.value, cost: cost.input.value, nextDue: nextDue.input.value, notes: notes.input.value });
-        state = C.sanitizeState(state); save(); entry.close(); render(); refresh(); toast('Service record saved.');
+        state = C.sanitizeState(state);
+        if (!save()) { state = before; return; }
+        entry.close(); render(); refresh(); toast('Service record saved.');
       });
       foot.append(cancel, saveBtn); body.appendChild(foot);
     });
   }
-  function openReminderEditor() {
-    openModal('Add reminder', (body, entry) => {
+  function openReminderEditor(existing) {
+    openModal(existing ? 'Edit reminder' : 'Add reminder', (body, entry) => {
       const grid = el('div', 'form-grid');
-      const title = field('Title *', '', 'text', { placeholder: 'e.g. Check smoke alarms' });
-      const date = field('Due date *', C.addMonths(C.todayISO(), 1), 'date');
+      const title = field('Title *', existing ? existing.title : '', 'text', { placeholder: 'e.g. Check smoke alarms' });
+      const date = field('Due date *', existing ? existing.date : C.addMonths(C.todayISO(), 1), 'date');
       const itemLab = el('label', '', 'Linked item (optional)');
       const itemSel = document.createElement('select');
       const none = el('option', '', 'No linked item'); none.value = ''; itemSel.appendChild(none);
-      state.items.forEach(i => { const o = el('option', '', i.name + ' (' + i.room + ')'); o.value = i.id; itemSel.appendChild(o); });
+      state.items.forEach(i => { const o = el('option', '', i.name + ' (' + i.room + ')'); o.value = i.id; if (existing && existing.itemId === i.id) o.selected = true; itemSel.appendChild(o); });
       itemLab.appendChild(itemSel);
-      const repeat = selectInput('Repeat', 'none', [['none', 'Does not repeat'], ['monthly', 'Every month'], ['quarterly', 'Every 3 months'], ['yearly', 'Every year']]);
-      const notes = field('Notes', '', 'textarea'); notes.lab.classList.add('full');
+      const repeat = selectInput('Repeat', existing ? existing.repeat : 'none', [['none', 'Does not repeat'], ['monthly', 'Every month'], ['quarterly', 'Every 3 months'], ['yearly', 'Every year']]);
+      const notes = field('Notes', existing ? existing.notes : '', 'textarea'); notes.lab.classList.add('full');
       [title, date, { lab: itemLab }, repeat, notes].forEach(x => grid.appendChild(x.lab));
       body.appendChild(grid);
-      entry.dirty = () => !!(title.input.value || notes.input.value);
+      const snap = JSON.stringify([title.input.value, date.input.value, itemSel.value, repeat.input.value, notes.input.value]);
+      entry.dirty = () => JSON.stringify([title.input.value, date.input.value, itemSel.value, repeat.input.value, notes.input.value]) !== snap;
       const foot = el('div', 'modal-foot');
       const cancel = el('button', 'btn ghost', 'Cancel'); cancel.type = 'button';
       cancel.addEventListener('click', () => entry.requestClose());
-      const saveBtn = el('button', 'btn primary', 'Save reminder'); saveBtn.type = 'button';
+      const saveBtn = el('button', 'btn primary', existing ? 'Save changes' : 'Save reminder'); saveBtn.type = 'button';
       saveBtn.addEventListener('click', () => {
         if (!C.str(title.input.value, 200) || !C.validDate(date.input.value)) { toast('Give the reminder a title and a valid date.', true); return; }
-        state.reminders.push({ id: C.uid('rem'), title: title.input.value, date: date.input.value, itemId: itemSel.value, repeat: repeat.input.value, done: false, notes: notes.input.value });
-        state = C.sanitizeState(state); save(); entry.close(); render(); toast('Reminder saved.');
+        const before = state;
+        const record = { id: existing ? existing.id : C.uid('rem'), title: title.input.value, date: date.input.value, itemId: itemSel.value, repeat: repeat.input.value, done: existing ? existing.done : false, notes: notes.input.value };
+        state = C.sanitizeState({ ...state, reminders: existing ? state.reminders.map(r => r.id === existing.id ? record : r) : state.reminders.concat(record) });
+        if (!save()) { state = before; return; }
+        entry.close(); render(); toast(existing ? 'Reminder updated.' : 'Reminder saved.');
       });
       foot.append(cancel, saveBtn); body.appendChild(foot);
     });
@@ -868,6 +1188,11 @@
       ok('planned pro not fake-unlocked', !C.isEntitled(state, 'cloudSync'));
       ok('license key format', !C.validateLicenseKey('HF-XXXX').ok);
       ok('guide quick start', window.HomeForgeGuide[0][0].startsWith('Quick start'));
+      ok('local today', C.todayISO('2026-12-16') === '2026-12-16' && C.addDays('2026-12-16', 7) === '2026-12-23');
+      ok('repeat advances past overdue', C.advanceRepeat('2026-09-01', 'monthly', '2026-12-16') > '2026-12-16');
+      ok('fake attachment rejected', !C.sanitizeAttachment({ name: 'x.png', type: 'image/png', dataUrl: 'data:image/png;base64,' + btoa('<html>evil</html>') }));
+      ok('future backup rejected', !C.validateImport({ app: 'HomeForge', version: 99, data: { version: 99, items: [] } }).ok);
+      ok('needs attention filter', C.filterItems(sample, { warranty: 'attention' }, '2026-12-16').length >= 1);
       ok('title', document.title.includes('HomeForge'));
     } catch (e) { checks.push('FAIL exception ' + e.message); }
     const failed = checks.filter(c => c.startsWith('FAIL')).length;
@@ -911,16 +1236,17 @@
       else if (view !== 'dashboard') go('dashboard');
       else if (capApp.exitApp) capApp.exitApp();
     });
-    capApp.addListener('appStateChange', s => { if (!s.isActive) save(); });
+    capApp.addListener('appStateChange', s => { if (!s.isActive && unsaved) save(); });
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
-  window.addEventListener('pagehide', () => { save(); timers.forEach(clearTimeout); timers.clear(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && unsaved) save(); });
+  window.addEventListener('pagehide', () => { if (unsaved) save(); timers.forEach(clearTimeout); timers.clear(); });
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { /* offline cache unavailable */ }));
   }
   const initial = (location.hash || '').slice(1);
   if (TITLES[initial]) view = initial;
   render();
+  if (loadWarning) toast(loadWarning, true);
   if (new URLSearchParams(location.search).has('selftest')) {
     const out = el('pre', '', runSelfTest()); out.id = 'selftest-result';
     document.body.appendChild(out);

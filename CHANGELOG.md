@@ -4,6 +4,14 @@ All notable changes to HomeForge are recorded here. HomeForge is proprietary sof
 
 ## Unreleased
 
+- Data-safety pass: restore/CSV import now preview backup vs current data before Replace/Merge/Add, with an automatic on-device safety backup and Undo (also for delete-all and sample load); item/service/attachment/reminder/room/category deletes and reminder completion offer Undo; failed saves (storage quota) are reported and rolled back instead of claimed as success, with a near-full warning; unreadable saved data is preserved under a rescue key instead of being silently discarded; newer-format backups are rejected plainly.
+- Date correctness: "today" is the local calendar day (not UTC) for warranty/service/reminder calculations; completing a repeating reminder several periods overdue lands in the future; snooze counts from today when overdue; far-future reminders no longer appear as due, and an All reminders list keeps them visible/editable.
+- Needs attention: Home summary (overdue / due soon / items needing warranty-or-service attention) with a matching Items filter. Quick add: name + Enter, "Add & add another", possible-duplicate warning. Large inventory lists paint in pages so rendering stays smooth.
+- Attachments: file type verified by signature and canonical base64 (corrupt/renamed files rejected, stored size taken from the actual bytes), large photos scaled down instead of rejected, projected-storage check before storing.
+- CSV import accepts semicolon-delimited files and common date formats (ISO, MM/DD/YYYY, DD/MM/YYYY when unambiguous, DD.MM.YYYY, YYYY/MM/DD) with a preview.
+- Offline/install: service worker precaches assets independently so one failed file cannot break the whole offline install (cache homeforge-v6); Android workflow now generates real HomeForge launcher icons (complete framed mark, glossy-black adaptive background, never the default icon or white); Install is reachable from Settings on phones.
+- Docs consistency: competitor names removed from research notes; proprietary-license vs F-Droid eligibility stated honestly (no F-Droid listing claimed); README/GUIDE/in-app guide updated for preview/undo/needs-attention behaviour.
+
 - Icon framing-law fix: the maskable icon now carries the same complete framed mark as every other size — transparent outside the brand frame, glossy black only inside it — instead of full-bleed black with the frame removed. The frame lies entirely inside circle, squircle, and rounded-square launcher masks, so the complete icon is never cropped; faint resampling halo removed so outside-frame pixels are strictly transparent at every size. Framing proof regenerated masking the framed icon itself.
 
 ## 1.0.0 — 2026-12-16

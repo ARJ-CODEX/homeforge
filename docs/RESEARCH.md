@@ -2,9 +2,9 @@
 
 Research recorded before building HomeForge 1.0.0 (2026-12-16). Product direction: an installable Android and Windows app; shared web/PWA code is the implementation foundation only.
 
-## Competitors and feature expectations
+## Market feature expectations
 
-Home-inventory products compared in current round-ups (Sortly, HomeZada, Itemtopia, Nest Egg, Encircle, HomeBox) converge on: room-by-room cataloguing with photos, serial numbers, receipts and valuations; warranty expiry reminders; maintenance/service schedules; insurance-ready reports and CSV/PDF export; offline use. Sortly is catalogue-focused without dedicated warranty/maintenance features; HomeZada ties inventory to maintenance, documents and budgets; Itemtopia emphasises receipts and warranty reminders. HomeForge therefore ships all of these free in one offline app: rooms/categories, purchase and warranty tracking with automatic end dates, service history with next-due reminders, photo/document attachments, cost reports, printable insurance report, CSV and full JSON backup/transfer. Barcode camera scanning and cloud sync are deliberately out of scope for 1.0.0 (barcode values can be recorded as text).
+Home-inventory products compared in current round-ups converge on: room-by-room cataloguing with photos, serial numbers, receipts and valuations; warranty expiry reminders; maintenance/service schedules; insurance-ready reports and CSV/PDF export; offline use. Catalogue-focused products may lack dedicated warranty/maintenance features, while others tie inventory to maintenance, documents and budgets, or emphasise receipts and warranty reminders. HomeForge therefore ships all of these free in one offline app: rooms/categories, purchase and warranty tracking with automatic end dates, service history with next-due reminders, photo/document attachments, cost reports, printable insurance report, CSV and full JSON backup/transfer. Barcode camera scanning and cloud sync are deliberately out of scope for 1.0.0 (barcode values can be recorded as text).
 
 ## Standards and platform guidance applied
 
@@ -17,7 +17,8 @@ Home-inventory products compared in current round-ups (Sortly, HomeZada, Itemtop
 
 ## Platform limits and honest limitations
 
-- Local storage quotas (typically ~5–10 MB in WebViews/browsers) bound attachment storage; HomeForge caps attachments (1.5 MB each, 20 per item, ~8 MB total encoded) and warns instead of failing silently. Originals should also be kept in device files.
+- Local storage quotas (typically ~5–10 MB in WebViews/browsers) bound attachment storage; HomeForge caps attachments (1.5 MB each, 20 per item, ~8 MB total encoded), scales large photos down, checks projected storage before storing, verifies attachment type by file signature, and reports a failed save instead of claiming success. Originals should also be kept in device files.
+- Distribution consistency: HomeForge is proprietary A.R.J software (see LICENSE), so it is not eligible for the F-Droid main repository, which requires free/open-source licensing; no F-Droid listing or metadata is claimed. Android distribution is the APK from A.R.J releases, Windows is the installer/portable build.
 - No cloud sync, account, sharing, push notifications or camera barcode scanning in 1.0.0; reminders surface inside the app and via the navigation badge.
 - Android release signing, Play Store listing, Windows code signing and auto-update require A.R.J keys/accounts and are not faked.
 - Data is not encrypted at rest beyond platform storage; device lock is the protection boundary, stated in the guide.

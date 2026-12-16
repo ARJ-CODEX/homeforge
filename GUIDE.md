@@ -24,7 +24,7 @@ Run the HomeForge installer (.exe) and follow the setup steps, or use the portab
 
 ## Add and edit items
 
-Use “Add item” for anything in the home: appliances, furniture, electronics, tools, documents and valuables. Only a name is required. The basics are room, category, brand, model, serial number and quantity; purchase and warranty details are optional, and less-common fields (condition, status, exact location, barcode, store, warranty provider, tags, notes) sit under “More details (optional)” so the form stays short. Serial numbers and photos are the most valuable fields for insurance and warranty claims.
+Use “Add item” for anything in the home: appliances, furniture, electronics, tools, documents and valuables. Only a name is required — type the name and press Enter for a quick record, or use “Add & add another” when cataloguing a whole room. If an item with the same serial number, or the same name in the same room, already exists, HomeForge warns you before adding a possible duplicate. The basics are room, category, brand, model, serial number and quantity; purchase and warranty details are optional, and less-common fields (condition, status, exact location, barcode, store, warranty provider, tags, notes) sit under “More details (optional)” so the form stays short. Serial numbers and photos are the most valuable fields for insurance and warranty claims.
 
 ## Rooms and categories
 
@@ -32,7 +32,7 @@ The Rooms view is your house plan: each tile shows item count and replacement va
 
 ## Photos and documents
 
-Open an item and use “Add photo / document” to attach receipts, manuals, warranty cards and photos (images, PDF or plain text, up to 1.5 MB each, 20 per item). Attachments are stored inside the app on this device and are included in JSON backups. Large files are rejected to protect local storage; keep originals in your files as well.
+Open an item and use “Add photo / document” to attach receipts, manuals, warranty cards and photos (images, PDF or plain text, up to 1.5 MB stored each, 20 per item). Large photos are scaled down to a clear storage-friendly copy automatically; other large files are rejected to protect local storage, so keep originals in your files as well. HomeForge checks the file itself, so a corrupt file or a file renamed to look like a photo is rejected. Attachments are stored inside the app on this device and are included in JSON backups.
 
 ## Service history
 
@@ -40,7 +40,7 @@ In an item, add service records with date, type, provider, cost, notes and the n
 
 ## Warranties and reminders
 
-Warranty end dates are calculated from purchase date plus warranty months when you do not enter an end date. The Reminders view lists overdue and upcoming warranties, service due dates and your own reminders (one-off, monthly, quarterly or yearly). Mark a repeating reminder done and it moves to its next date. Adjust how many days ahead HomeForge warns you in Settings.
+Warranty end dates are calculated from purchase date plus warranty months when you do not enter an end date. Dates use your local calendar day. Home shows a Needs attention summary (overdue, due soon, and items whose warranty or service needs attention — tap through to just those items). The Reminders view lists overdue and upcoming warranties, service due dates and your own reminders (one-off, monthly, quarterly or yearly); the All reminders list below it keeps every reminder visible and editable, including ones due far in the future. Mark a repeating reminder done and it moves to its next future date, even if it was several periods overdue. Snoozing moves a reminder 7 days from today or its due date, whichever is later. Adjust how many days ahead HomeForge warns you in Settings.
 
 ## Search, filter and sort
 
@@ -52,11 +52,11 @@ Reports shows purchase total, replacement value, service spend, value by room an
 
 ## Backup, import and export
 
-In Settings → Backup and transfer, download a full backup file (JSON, including attachments), download a spreadsheet (CSV), restore a backup (Replace swaps your current data for the backup; Merge adds the backup to what you have), or add items from a CSV spreadsheet with a Name column. Back up before changing phones or computers, then import on the new device. Imports are validated and hostile or malformed files are rejected without touching your current data.
+In Settings → Backup and transfer, download a full backup file (JSON, including attachments) or a spreadsheet (CSV). Restoring a backup first shows a preview — what the backup contains next to your current data, including any invalid records that would be skipped — and nothing changes until you choose Replace (swap your current data for the backup) or Merge (add the backup to what you have, keeping your current settings). Before either is applied, HomeForge keeps one automatic safety backup of your current data on this device; undo from the message after restoring, or later in Settings → Backup and transfer. Adding items from a CSV spreadsheet (with a Name column) also previews first; spreadsheet dates may be YYYY-MM-DD, MM/DD/YYYY (or DD/MM/YYYY when the first number is over 12), DD.MM.YYYY or YYYY/MM/DD, and semicolon-delimited files are accepted. Back up before changing phones or computers, then import on the new device. Imports are validated and hostile, malformed or newer-format files are rejected without touching your current data.
 
 ## Data safety
 
-Data is stored only on this device (browser/app local storage). Clearing app data or browser site data deletes it, so keep JSON backups somewhere safe. HomeForge never sends your inventory anywhere. Anyone with access to your unlocked device can open the app, so use your device lock.
+Data is stored only on this device (browser/app local storage). Deleting an item, service record, attachment or reminder can be undone straight after from the message that appears. If storage fills up, HomeForge tells you the save failed instead of pretending it worked — download a backup and remove large attachments. Clearing app data or browser site data deletes everything, including the automatic safety backup, so keep JSON backups somewhere safe. HomeForge never sends your inventory anywhere. Anyone with access to your unlocked device can open the app, so use your device lock.
 
 ## Navigation and accessibility
 
@@ -68,7 +68,7 @@ Everything in HomeForge today is free and stays free: inventory, rooms, warranty
 
 ## Troubleshooting
 
-If storage is full, remove large attachments or export a backup and clear old items. If an import fails, check it is a HomeForge JSON backup or a CSV with a Name column. If reminders look wrong, check the device date and the warning-days setting. Reinstalling the app does not delete data on Android/Windows unless you clear app data; on the web version, do not clear site data without a backup.
+If storage is full, download a backup, then remove large attachments or clear old items; HomeForge warns before storage runs out and never claims a failed save succeeded. If an import fails, check it is a HomeForge JSON backup or a CSV with a Name column. If reminders look wrong, check the device date and the warning-days setting. Reinstalling the app does not delete data on Android/Windows unless you clear app data; on the web version, do not clear site data without a backup.
 
 ## Version
 

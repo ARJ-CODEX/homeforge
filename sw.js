@@ -1,8 +1,15 @@
 /* HomeForge service worker — A.R.J. Offline app shell; no network data, no tracking. */
-const CACHE = 'homeforge-v5';
+const CACHE = 'homeforge-v6';
 const ASSETS = ['./', 'index.html', 'style.css', 'core.js', 'guide.js', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon.ico'];
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // Cache each asset independently: one missing/failed file (for example an
+  // icon in a partial deployment) must not fail the whole offline install
+  // the way cache.addAll would.
+  event.waitUntil(
+    caches.open(CACHE)
+      .then(cache => Promise.all(ASSETS.map(asset => cache.add(asset).catch(() => { /* keep installing the rest */ }))))
+      .then(() => self.skipWaiting())
+  );
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -19,7 +26,7 @@ self.addEventListener('fetch', event => {
           caches.open(CACHE).then(cache => cache.put(event.request, copy));
         }
         return response;
-      }).catch(() => cached || caches.match('index.html'));
+      }).catch(() => cached || (event.request.mode === 'navigate' ? caches.match('index.html') : Response.error()));
       return cached || network;
     })
   );
