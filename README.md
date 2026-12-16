@@ -1,0 +1,63 @@
+# HomeForge
+
+**HomeForge** is an installable home inventory app for **Android** and **Windows** by **A.R.J** (FORGE brand). Record everything in your home — rooms, categories, purchase details, warranties, service history, photos, receipts and documents — with reminders before warranties expire or service falls due. HomeForge works fully offline, needs no account, and keeps all data on your device.
+
+**Project page:** [github.com/ARJ-CODEX/HomeForge](https://github.com/ARJ-CODEX/HomeForge) · Owner/author: A.R.J
+
+## Install
+
+### Android (APK)
+1. Download `HomeForge` APK from the release provided by A.R.J (built by the `HomeForge Android APK` workflow in `.github/workflows/android.yml`).
+2. Open the APK on your phone. If Android asks, allow installation from your browser or file manager — only for APKs you received from A.R.J.
+3. Tap **Install**. The gold house icon with its red warranty shield and service spark appears on your home screen; the app opens full-screen and works offline.
+
+### Windows (installer or portable)
+1. **Installer:** run `HomeForge-Setup-<version>.exe` and follow the setup steps. Shortcuts are created on the Desktop and Start Menu.
+2. **Portable:** run `HomeForge-Portable-<version>.exe` directly — no installation, works from any folder or USB drive.
+3. Windows SmartScreen may warn about unsigned builds. Only continue for files you received from A.R.J.
+
+Both Windows builds are produced by the `HomeForge Windows installer and portable` workflow (`.github/workflows/windows.yml`) using Electron with a sandboxed renderer, context isolation and no Node integration.
+
+> The shared web code in this repository is the implementation foundation used by the Android and Windows apps. It can also be installed as a PWA from a browser, but the supported products are the Android and Windows apps above.
+
+## Features
+
+- **Inventory:** items with room, category, brand, model, serial number, barcode, quantity, condition, status, exact location, tags and notes; duplicate and delete with confirmation.
+- **Rooms & categories:** house-plan room tiles with counts and values; add, rename and remove rooms/categories (in-use ones are protected).
+- **Purchase & warranty:** purchase date/price/store, replacement value, warranty provider, warranty length with automatic end-date calculation or manual override, warranty status chips.
+- **Service history:** per-item records with date, type, provider, cost, notes and next-due date feeding reminders and cost reports.
+- **Photos & documents:** attach receipts, manuals and photos (PNG/JPEG/GIF/WebP/PDF/text, up to 1.5 MB each, 20 per item), preview, open/download, delete.
+- **Reminders:** overdue/upcoming warranties, service due dates and custom one-off/monthly/quarterly/yearly reminders with done and snooze.
+- **Search & organisation:** multi-word search across names, serials, tags and notes; room/category/status/warranty filters and six sort orders under one “Filters & sort” control.
+- **Costs & reports:** purchase total, replacement value, service spend, value by room/category, service spend by year; printable/PDF inventory report; CSV export.
+- **Backup & transfer:** full JSON backup including attachments, replace/merge import, CSV item import; hostile or malformed files are validated and rejected safely.
+- **Offline & private:** no account, no tracking, no network data; data stays on the device.
+- **Navigation & accessibility:** plain menu labels (Home, Items, Rooms, Reminders, Reports, Guide, Settings) that all fit the phone bottom bar with no sideways scrolling; guided first-run and empty states with one clear next action; Back appears only away from Home; Close/Escape and Android/browser Back support, unsaved-change confirmations, keyboard focus, screen-reader labels, reduced-motion support.
+- **First run:** only an item name is required to start; optional fields are grouped so the form stays short, and a removable sample home is offered for exploring.
+
+## Free and Pro
+
+Everything in HomeForge today is free and stays free — inventory, rooms, warranty/service reminders, photos and documents, reports, and full backup/restore; nothing is locked. The app includes entitlement flags and a **Settings → HomeForge Pro & support** section ready for planned Pro extras (cloud sync, automatic scheduled backups, multiple homes, advanced valuation reports) activated by license key (`HF-XXXX-XXXX-XXXX-XXXX`, format-validated locally; keys are not issued yet and a saved key stays pending verification). Sponsor links and a crypto payment gateway are placeholders only for now: no wallet addresses or checkout are published in the app, and official payment details will only ever appear on the project page above.
+
+## User guide
+
+See [GUIDE.md](GUIDE.md) — the same complete guide is built into the app under **Guide**.
+
+## Build from source
+
+```bash
+# Tests (Node 22+)
+node --test tests/*.test.mjs
+
+# Android APK (requires Android SDK / Android Studio)
+cd mobile && npm install && npx cap add android && npm run apk:debug
+
+# Windows installer + portable (on Windows)
+cd desktop && npm install && npm run dist:win
+```
+
+Release builds are unsigned unless A.R.J provides signing keys; see `docs/RESEARCH.md` for platform notes and limitations.
+
+## License
+
+Proprietary. Copyright (c) A.R.J. All rights reserved. See [LICENSE](LICENSE).

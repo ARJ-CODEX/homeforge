@@ -1,0 +1,1 @@
+{"android":{"allowMixedContent":false,"captureInput":true,"webContentsDebuggingEnabled":false},"appId":"com.arj.homeforge","appName":"HomeForge","backgroundColor":"#0b0b0f","plugins":{"SplashScreen":{"backgroundColor":"#0b0b0f","showSpinner":false}},"server":{"allowNavigation":[],"androidScheme":"https","cleartext":false},"webDir":"www"}
