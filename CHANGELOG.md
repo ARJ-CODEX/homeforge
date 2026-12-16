@@ -4,6 +4,10 @@ All notable changes to HomeForge are recorded here. HomeForge is proprietary sof
 
 ## Unreleased
 
+
+- Added an opt-in contributor-credit policy for verified bug reporters, with consent, privacy, and anti-spam safeguards.
+- Re-review fixes: using HomeForge in two tabs no longer loses data — a save in one tab is loaded by the other, and a stale tab refuses to overwrite newer data; unreadable saved data is preserved with a visible banner and a download/delete recovery section in Settings, with an honest warning when preservation itself fails; a failed automatic safety backup is reported and any stale snapshot is removed so Undo is never offered falsely; merging an older backup keeps the newer edit of each item and reminder; narrow screens no longer force a wider layout (grids shrink to fit, tables wrap instead of hiding columns, nav labels stay readable at 11px).
+
 - Data-safety pass: restore/CSV import now preview backup vs current data before Replace/Merge/Add, with an automatic on-device safety backup and Undo (also for delete-all and sample load); item/service/attachment/reminder/room/category deletes and reminder completion offer Undo; failed saves (storage quota) are reported and rolled back instead of claimed as success, with a near-full warning; unreadable saved data is preserved under a rescue key instead of being silently discarded; newer-format backups are rejected plainly.
 - Date correctness: "today" is the local calendar day (not UTC) for warranty/service/reminder calculations; completing a repeating reminder several periods overdue lands in the future; snooze counts from today when overdue; far-future reminders no longer appear as due, and an All reminders list keeps them visible/editable.
 - Needs attention: Home summary (overdue / due soon / items needing warranty-or-service attention) with a matching Items filter. Quick add: name + Enter, "Add & add another", possible-duplicate warning. Large inventory lists paint in pages so rendering stays smooth.

@@ -155,7 +155,7 @@ test('redesigned icon: dimensions, ICO entries, shield/spark SVG, no white', () 
   assert.ok(svg.includes('warranty shield'), 'shield concept in SVG');
   assert.ok(svg.includes('service spark'), 'spark concept in SVG');
   assert.ok(!/#fff(fff)?\b|white/i.test(svg), 'no white/off-white in SVG');
-  assert.ok(read('sw.js').includes('homeforge-v6'), 'cache bumped for robustness pass');
+  assert.ok(read('sw.js').includes('homeforge-v7'), 'cache bumped for robustness pass');
   assert.ok(read('assets/make_icons.py').includes('warranty shield'));
   // Framing law, pixel by pixel: maskable is the same complete framed mark
   // (transparent outside the frame, black only inside), no white/off-white,
@@ -360,4 +360,35 @@ test('offline + android icons + docs consistency', () => {
   assert.ok(!/sortly|homezada|itemtopia|encircle|homebox/i.test(docs), 'no competitor names');
   assert.ok(read('docs/RESEARCH.md').includes('not eligible for the F-Droid'), 'license/F-Droid consistency stated');
   assert.ok(!read('README.md').includes('F-Droid'), 'no F-Droid claim in README');
+});
+
+test('merge: older backup never overwrites newer edits', () => {
+  const current = C.sanitizeState({
+    items: [{ id: '1', name: 'Newer name', updatedAt: '2026-12-16T10:00:00.000Z' }],
+    reminders: [{ id: 'r', title: 'Newer reminder', date: '2027-01-01', updatedAt: '2026-12-16T10:00:00.000Z' }]
+  });
+  const older = C.sanitizeState({
+    items: [{ id: '1', name: 'Older name', updatedAt: '2026-01-01T10:00:00.000Z' }, { id: '2', name: 'Added' }],
+    reminders: [{ id: 'r', title: 'Older reminder', date: '2027-01-01', updatedAt: '2026-01-01T10:00:00.000Z' }]
+  });
+  const merged = C.mergeStates(current, older);
+  assert.equal(merged.items.find(i => i.id === '1').name, 'Newer name');
+  assert.equal(merged.items.length, 2);
+  assert.equal(merged.reminders[0].title, 'Newer reminder');
+  assert.equal(merged.reminders[0].updatedAt, '2026-12-16T10:00:00.000Z', 'reminder updatedAt preserved');
+});
+
+test('multi-tab, corrupt recovery, snapshot honesty, overflow guards', () => {
+  const app = read('app.js');
+  assert.match(app, /addEventListener\('storage'/, 'multi-tab storage listener present');
+  assert.match(app, /pendingExternal/, 'newer tab data is applied, not overwritten');
+  assert.match(app, /changed in another tab, so this change was not saved/, 'stale tab save is refused');
+  assert.match(app, /downloadCorrupt/, 'preserved damaged data is downloadable');
+  assert.match(app, /Preserved damaged data/, 'settings recovery section present');
+  assert.match(app, /snapshotNote\(snapshotOk\)/, 'snapshot failure is reported, undo not claimed');
+  assert.match(app, /localStorage\.removeItem\(AUTO_KEY\); \} catch \(e2\)/, 'failed snapshot clears stale undo');
+  const css = read('style.css');
+  assert.match(css, /minmax\(min\(270px,100%\),1fr\)/, 'item grid cannot force a wider layout');
+  assert.match(css, /table,\.card table\{min-width:0\}/, 'tables wrap on narrow screens');
+  assert.match(css, /#nav button\{font-size:11px/, 'mobile nav labels stay readable');
 });

@@ -7,7 +7,11 @@
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const AUTO_KEY = 'homeforge.v1.autobackup';
   let loadWarning = '';
+  let corruptRaw = null;      // unreadable bytes kept for download/recovery
+  let corruptPreserved = false;
   let unsaved = false;
+  let lastKnownRaw = null;    // last storage text this tab read or wrote
+  let pendingExternal = null; // newer state from another tab, applied when idle
   let state = load();
   let view = 'dashboard';
   let filters = { query: '', room: '', category: '', status: '', warranty: '', sort: 'updated', dir: 'desc' };
@@ -16,31 +20,68 @@
   const timers = new Set();
   const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); return t; };
 
+  function parseStored(raw) {
+    const parsed = JSON.parse(raw);
+    const v = C.validateImport(parsed && parsed.data ? parsed : { app: 'HomeForge', data: parsed });
+    if (!v.ok) throw new Error(v.error);
+    return v.state;
+  }
   function load() {
     let raw = null;
     try { raw = localStorage.getItem(KEY); } catch (e) { /* storage unavailable */ }
+    lastKnownRaw = raw;
     if (!raw) return C.emptyState();
     try {
-      const parsed = JSON.parse(raw);
-      const v = C.validateImport(parsed && parsed.data ? parsed : { app: 'HomeForge', data: parsed });
-      if (v.ok) return v.state;
-      throw new Error(v.error);
+      return parseStored(raw);
     } catch (e) {
       // Never silently discard unreadable data: keep the original bytes
-      // under a rescue key so they can be recovered, and tell the user.
-      try { if (localStorage.getItem(KEY + '.corrupt') !== raw) localStorage.setItem(KEY + '.corrupt', raw); } catch (e2) { /* quota */ }
-      loadWarning = 'Your saved HomeForge data could not be read, so HomeForge started empty. The original data was preserved on this device for recovery — download a backup before adding new items, and do not clear app data.';
+      // under a rescue key (without overwriting an earlier rescue copy),
+      // keep them downloadable from Settings, and tell the user plainly
+      // whether preservation actually succeeded.
+      corruptRaw = raw;
+      try {
+        const existing = localStorage.getItem(KEY + '.corrupt');
+        if (!existing) { localStorage.setItem(KEY + '.corrupt', raw); corruptPreserved = true; }
+        else corruptPreserved = existing === raw;
+      } catch (e2) { corruptPreserved = false; }
+      loadWarning = corruptPreserved
+        ? 'Your saved HomeForge data could not be read, so HomeForge started empty. The original data is preserved on this device — download it from Settings before adding new items, and do not clear app data.'
+        : 'Your saved HomeForge data could not be read, so HomeForge started empty. The damaged data could NOT be preserved separately (storage may be full): download it now with the button below before adding anything, and do not clear app data.';
       return C.emptyState();
     }
+  }
+  function storedCorruptRaw() {
+    try { return localStorage.getItem(KEY + '.corrupt') || corruptRaw; }
+    catch (e) { return corruptRaw; }
+  }
+  function downloadCorrupt() {
+    const raw = storedCorruptRaw();
+    if (!raw) { toast('No preserved damaged data is stored.', true); return; }
+    download('homeforge-damaged-data-' + C.todayISO() + '.txt', raw, 'text/plain');
   }
   // Returns true only when the data really reached storage. Callers that
   // report success must check this instead of claiming a save that failed.
   function save() {
+    // Multi-tab guard: if another tab wrote newer data since this tab
+    // last read storage, refuse to overwrite it with this tab's stale
+    // copy. The newer state is applied once no dialog is open.
+    try {
+      const currentRaw = localStorage.getItem(KEY);
+      if (currentRaw && lastKnownRaw !== null && currentRaw !== lastKnownRaw && !corruptRaw) {
+        try { pendingExternal = parseStored(currentRaw); } catch (e) { pendingExternal = null; }
+        lastKnownRaw = currentRaw;
+        toast('HomeForge was changed in another tab, so this change was not saved over it. Close any open dialogs to load the newer data, then make the change again.', true);
+        if (!modalStack.length) applyPendingExternal();
+        return false;
+      }
+    } catch (e) { /* storage unavailable; the write below reports it */ }
     state.updatedAt = new Date().toISOString();
     unsaved = true;
     try {
       const text = JSON.stringify(state);
       localStorage.setItem(KEY, text);
+      lastKnownRaw = text;
+      if (corruptPreserved) corruptRaw = null; // rescue copy stays; multi-tab guard re-arms
       unsaved = false;
       if (text.length > 4200000) toast('Storage is nearly full (' + Math.round(text.length / 1048576 * 10) / 10 + ' MB). Download a backup and remove large attachments soon.', true);
       updateStorageInfo();
@@ -60,7 +101,22 @@
     try {
       localStorage.setItem(AUTO_KEY, JSON.stringify({ label, at: new Date().toISOString(), data: state }));
       return true;
-    } catch (e) { return false; }
+    } catch (e) {
+      // Remove any older snapshot so Undo can never restore the wrong
+      // (earlier) state while claiming to undo this operation.
+      try { localStorage.removeItem(AUTO_KEY); } catch (e2) { /* ignore */ }
+      return false;
+    }
+  }
+  function snapshotNote(ok) {
+    return ok ? '' : ' Warning: the automatic safety backup could not be saved (storage full), so Undo is not available for this change. Download a backup file to stay safe.';
+  }
+  function applyPendingExternal() {
+    if (!pendingExternal) return false;
+    state = pendingExternal; pendingExternal = null; unsaved = false;
+    render();
+    toast('Loaded the newer HomeForge data from your other tab.');
+    return true;
   }
   function readAutoSnapshot() {
     try {
@@ -134,6 +190,15 @@
     $('#backBtn').hidden = view === 'dashboard';
     $('.global-search').hidden = !state.items.length || view === 'inventory'; // Items has its own search field
     const main = $('#main'); main.textContent = '';
+    if (storedCorruptRaw()) {
+      const banner = el('section', 'card danger-card alert-banner');
+      banner.append(el('h2', '', 'Damaged data preserved'),
+        el('p', '', 'HomeForge could not read some saved data and preserved the original bytes on this device. Download them for recovery, then delete the preserved copy in Settings when you no longer need it.'));
+      const dl = el('button', 'btn primary', 'Download preserved damaged data'); dl.type = 'button';
+      dl.addEventListener('click', downloadCorrupt);
+      banner.appendChild(dl);
+      main.appendChild(banner);
+    }
     ({ dashboard: viewDashboard, inventory: viewInventory, rooms: viewRooms, reminders: viewReminders, reports: viewReports, guide: viewGuide, settings: viewSettings }[view] || viewDashboard)(main);
   }
   function chip(text, cls) { return el('span', 'chip' + (cls ? ' ' + cls : ''), text); }
@@ -155,13 +220,13 @@
   }
   function loadSample() {
     const hadData = state.items.length > 0;
-    if (hadData) autoSnapshot('loading the sample home');
+    const snapshotOk = hadData ? autoSnapshot('loading the sample home') : true;
     const before = state;
     state = C.sampleState();
     if (!save()) { state = before; render(); return; }
     render();
-    toast('Sample home loaded. Remove it any time in Settings → Delete all data.', false,
-      hadData ? 'Undo' : '', hadData ? restoreAutoSnapshot : null);
+    toast('Sample home loaded. Remove it any time in Settings → Delete all data.' + snapshotNote(snapshotOk), !snapshotOk,
+      hadData && snapshotOk ? 'Undo' : '', hadData && snapshotOk ? restoreAutoSnapshot : null);
   }
   function bars(title, map, red) {
     const card = el('section', 'card'); card.appendChild(el('h3', '', title));
@@ -188,7 +253,7 @@
       const done = el('button', 'btn small', 'Done'); done.type = 'button';
       done.addEventListener('click', () => completeReminder(d.id));
       const snooze = el('button', 'btn small ghost', 'Snooze 7 days'); snooze.type = 'button';
-      snooze.addEventListener('click', () => { const r = state.reminders.find(x => x.id === d.id); if (r) { const base = r.date > C.todayISO() ? r.date : C.todayISO(); r.date = C.addDays(base, 7); if (save()) { render(); toast('Reminder snoozed until ' + r.date + '.'); } } });
+      snooze.addEventListener('click', () => { const r = state.reminders.find(x => x.id === d.id); if (r) { const base = r.date > C.todayISO() ? r.date : C.todayISO(); r.date = C.addDays(base, 7); r.updatedAt = new Date().toISOString(); if (save()) { render(); toast('Reminder snoozed until ' + r.date + '.'); } } });
       wrap.append(done, snooze);
     }
     act.appendChild(wrap);
@@ -200,6 +265,7 @@
     const prevDate = r.date, prevDone = r.done;
     const next = C.advanceRepeat(r.date, r.repeat);
     if (next) r.date = next; else r.done = true;
+    r.updatedAt = new Date().toISOString();
     if (!save()) { r.date = prevDate; r.done = prevDone; return; }
     render();
     toast(next ? 'Done. Next occurrence: ' + next : 'Reminder completed.', false, 'Undo', () => {
@@ -549,6 +615,22 @@
     }
     main.appendChild(data);
 
+    if (storedCorruptRaw()) {
+      const rescue = el('section', 'card danger-card'); rescue.style.marginTop = '16px';
+      rescue.append(el('h2', '', 'Preserved damaged data'),
+        el('p', 'muted', 'HomeForge could not read some saved data and preserved the original bytes on this device instead of discarding them. Download the file for recovery or inspection. Delete the preserved copy only when you are sure you no longer need it; deleting it cannot be undone.'));
+      const rescueBar = el('div', 'row-actions');
+      const dlRescue = el('button', 'btn primary', 'Download preserved damaged data'); dlRescue.type = 'button';
+      dlRescue.addEventListener('click', downloadCorrupt);
+      const delRescue = el('button', 'btn danger', 'Delete preserved copy'); delRescue.type = 'button';
+      delRescue.addEventListener('click', () => confirmDialog('Delete preserved damaged data?',
+        'This permanently deletes the preserved copy of the unreadable data on this device. Your current HomeForge data is not affected.',
+        () => { try { localStorage.removeItem(KEY + '.corrupt'); } catch (e) { /* ignore */ } corruptRaw = null; render(); toast('Preserved damaged data deleted.'); },
+        ['Delete preserved copy', 'Keep it']));
+      rescueBar.append(dlRescue, delRescue);
+      rescue.appendChild(rescueBar);
+      main.appendChild(rescue);
+    }
     const lists = el('div', 'grid cols2'); lists.style.marginTop = '16px';
     lists.append(listManager('Rooms', 'rooms'), listManager('Categories', 'categories'));
     main.appendChild(lists);
@@ -579,12 +661,12 @@
     const deleteBtn = el('button', 'btn danger', 'Delete all data'); deleteBtn.type = 'button';
     deleteBtn.addEventListener('click', () => confirmDialog('Delete all HomeForge data?', 'Every item, reminder and attachment on this device will be deleted. HomeForge keeps one automatic safety backup on this device so you can undo, but download a backup file first for real safety.', () => {
       const hadData = state.items.length > 0;
-      if (hadData) autoSnapshot('deleting all data');
+      const snapshotOk = hadData ? autoSnapshot('deleting all data') : true;
       const before = state;
       state = C.emptyState(); filters.query = ''; $('#globalSearch').value = '';
       if (!save()) { state = before; render(); return; }
       go('dashboard');
-      toast('All data deleted.', false, hadData ? 'Undo' : '', hadData ? restoreAutoSnapshot : null);
+      toast('All data deleted.' + snapshotNote(snapshotOk), !snapshotOk, hadData && snapshotOk ? 'Undo' : '', hadData && snapshotOk ? restoreAutoSnapshot : null);
     }, ['Delete all data', 'Cancel']));
     dangerBar.append(sampleBtn, deleteBtn); danger.appendChild(dangerBar); main.appendChild(danger);
   }
@@ -612,14 +694,16 @@
     saveKey.addEventListener('click', () => {
       const v = C.validateLicenseKey(input.value);
       if (!v.ok) { toast(v.error, true); input.focus(); return; }
+      const prevPro = state.settings.pro;
       state.settings.pro = { status: 'pending', keyHint: v.hint, updatedAt: new Date().toISOString() };
-      save(); render();
+      if (!save()) { state.settings.pro = prevPro; return; }
+      render();
       toast('License key format is valid and saved as pending verification. Pro is not launched yet, so nothing has been charged or unlocked.');
     });
     bar.appendChild(saveKey);
     if (pro.status === 'pending') {
       const remove = el('button', 'btn ghost', 'Remove saved key'); remove.type = 'button';
-      remove.addEventListener('click', () => { state.settings.pro = { status: 'none', keyHint: '', updatedAt: '' }; save(); render(); toast('Saved license key removed.'); });
+      remove.addEventListener('click', () => { const prevPro = state.settings.pro; state.settings.pro = { status: 'none', keyHint: '', updatedAt: '' }; if (!save()) { state.settings.pro = prevPro; return; } render(); toast('Saved license key removed.'); });
       bar.appendChild(remove);
     }
     card.appendChild(bar);
@@ -648,7 +732,12 @@
         if (state[key].some(x => x.toLowerCase() === next.toLowerCase() && x !== name)) { toast('That name already exists.', true); return; }
         state[key] = state[key].map(x => x === name ? next : x);
         state.items.forEach(i => { if (i[singular] === name) i[singular] = next; });
-        save(); render(); toast('Renamed to ' + next + '.');
+        if (!save()) {
+          state[key] = state[key].map(x => x === next ? name : x);
+          state.items.forEach(i => { if (i[singular] === next) i[singular] = name; });
+          return;
+        }
+        render(); toast('Renamed to ' + next + '.');
       }));
       const del = el('button', 'btn small ghost', 'Remove'); del.type = 'button';
       del.addEventListener('click', () => {
@@ -668,7 +757,9 @@
     add.addEventListener('click', () => {
       const name = C.str(input.value, 80); if (!name) return;
       if (state[key].some(x => x.toLowerCase() === name.toLowerCase())) { toast('That name already exists.', true); return; }
-      state[key].push(name); save(); render();
+      state[key].push(name);
+      if (!save()) { state[key] = state[key].filter(x => x !== name); return; }
+      render();
     });
     addRow.append(input, add); card.appendChild(addRow);
     return card;
@@ -684,8 +775,8 @@
     state = nextState;
     if (!save()) { state = before; render(); return false; }
     go('dashboard');
-    toast(successMsg + (snapshotOk && before.items.length ? ' Your previous data is kept as an automatic safety backup in Settings.' : ''),
-      false, before.items.length && snapshotOk ? 'Undo' : '', before.items.length && snapshotOk ? restoreAutoSnapshot : null);
+    toast(successMsg + (snapshotOk && before.items.length ? ' Your previous data is kept as an automatic safety backup in Settings.' : '') + snapshotNote(snapshotOk),
+      !snapshotOk, before.items.length && snapshotOk ? 'Undo' : '', before.items.length && snapshotOk ? restoreAutoSnapshot : null);
     return true;
   }
   function importJSON() {
@@ -705,7 +796,7 @@
             ['Household in backup', v.summary.household],
             ['Backup contains', summaryLine(v.summary)],
             ['Your current data', summaryLine(current)],
-            ['Same items in both', overlap + ' (Merge keeps the backup version of these)']];
+            ['Same items in both', overlap + ' (Merge keeps the newer version of each)']];
           if (v.dropped || v.droppedReminders) rows.push(['Invalid records skipped', v.dropped + ' items, ' + v.droppedReminders + ' reminders']);
           if (v.summary.metadataOnlyAttachments) rows.push(['Attachments without content', v.summary.metadataOnlyAttachments + ' attachment records have no file content stored (storage limit when the backup was made) and will restore as name-only records.']);
           for (const [k, val] of rows) dl.append(el('dt', '', k), el('dd', '', val));
@@ -717,7 +808,7 @@
           const dlBtn = el('button', 'btn', 'Download current backup first'); dlBtn.type = 'button';
           dlBtn.addEventListener('click', downloadBackup);
           const mergeBtn = el('button', 'btn', 'Merge into current data'); mergeBtn.type = 'button';
-          mergeBtn.addEventListener('click', () => { entry.close(); applyImported(C.mergeStates(state, v.state), 'merging a backup', 'Merged ' + v.state.items.length + ' items from the backup.'); });
+          mergeBtn.addEventListener('click', () => { entry.close(); const merged = C.mergeStates(state, v.state); applyImported(merged, 'merging a backup', 'Merged the backup: ' + merged.items.length + ' items in total (was ' + state.items.length + '; backup had ' + v.state.items.length + ').'); });
           const replaceBtn = el('button', 'btn danger', 'Replace current data'); replaceBtn.type = 'button';
           replaceBtn.addEventListener('click', () => { entry.close(); applyImported(v.state, 'restoring a backup (replace)', 'Restored ' + v.state.items.length + ' items from the backup.'); });
           foot.append(cancel, dlBtn, mergeBtn, replaceBtn); body.appendChild(foot);
@@ -743,7 +834,8 @@
           const add = el('button', 'btn primary', 'Add ' + items.length + ' items'); add.type = 'button';
           add.addEventListener('click', () => {
             entry.close();
-            if (applyImported(C.mergeStates(state, { ...C.emptyState(), items }), 'adding items from a spreadsheet', 'Imported ' + items.length + ' items from CSV.')) go('inventory');
+            const mergedCsv = C.mergeStates(state, { ...C.emptyState(), items });
+            if (applyImported(mergedCsv, 'adding items from a spreadsheet', 'Imported from CSV: ' + mergedCsv.items.length + ' items in total (was ' + state.items.length + ').')) go('inventory');
           });
           foot.append(cancel, add); body.appendChild(foot);
         }, { wide: true });
@@ -772,6 +864,7 @@
     const doClose = () => {
       back.remove();
       modalStack = modalStack.filter(m => m !== entry);
+      if (!modalStack.length && pendingExternal) setTimeout(applyPendingExternal, 0);
       if (previouslyFocused && previouslyFocused.focus && document.contains(previouslyFocused)) previouslyFocused.focus();
       if (opts.onClose) opts.onClose();
     };
@@ -1160,7 +1253,7 @@
       saveBtn.addEventListener('click', () => {
         if (!C.str(title.input.value, 200) || !C.validDate(date.input.value)) { toast('Give the reminder a title and a valid date.', true); return; }
         const before = state;
-        const record = { id: existing ? existing.id : C.uid('rem'), title: title.input.value, date: date.input.value, itemId: itemSel.value, repeat: repeat.input.value, done: existing ? existing.done : false, notes: notes.input.value };
+        const record = { id: existing ? existing.id : C.uid('rem'), title: title.input.value, date: date.input.value, itemId: itemSel.value, repeat: repeat.input.value, done: existing ? existing.done : false, notes: notes.input.value, updatedAt: new Date().toISOString() };
         state = C.sanitizeState({ ...state, reminders: existing ? state.reminders.map(r => r.id === existing.id ? record : r) : state.reminders.concat(record) });
         if (!save()) { state = before; return; }
         entry.close(); render(); toast(existing ? 'Reminder updated.' : 'Reminder saved.');
@@ -1238,6 +1331,17 @@
     });
     capApp.addListener('appStateChange', s => { if (!s.isActive && unsaved) save(); });
   }
+  // Multi-tab: another tab's save is loaded here instead of being
+  // overwritten by this tab's stale copy on its next save.
+  window.addEventListener('storage', e => {
+    if (e.key !== KEY || e.newValue === lastKnownRaw) return;
+    lastKnownRaw = e.newValue;
+    if (!e.newValue) return;
+    try { pendingExternal = parseStored(e.newValue); } catch (err) { return; }
+    if (modalStack.length || unsaved) {
+      toast('HomeForge was changed in another tab. Finish or close the open dialog to load the newer data; saving here will not overwrite it.', true);
+    } else applyPendingExternal();
+  });
   document.addEventListener('visibilitychange', () => { if (document.hidden && unsaved) save(); });
   window.addEventListener('pagehide', () => { if (unsaved) save(); timers.forEach(clearTimeout); timers.clear(); });
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
@@ -1246,7 +1350,7 @@
   const initial = (location.hash || '').slice(1);
   if (TITLES[initial]) view = initial;
   render();
-  if (loadWarning) toast(loadWarning, true);
+  if (loadWarning) toast(loadWarning, true, 'Download damaged data', downloadCorrupt);
   if (new URLSearchParams(location.search).has('selftest')) {
     const out = el('pre', '', runSelfTest()); out.id = 'selftest-result';
     document.body.appendChild(out);

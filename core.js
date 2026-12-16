@@ -248,7 +248,7 @@
     const title = str(raw.title, 200), date = validDate(raw.date);
     if (!title || !date) return null;
     const itemId = str(raw.itemId, 80);
-    return { id: str(raw.id, 80) || uid('rem'), title, date, itemId: itemIds && itemIds.has(itemId) ? itemId : '', repeat: oneOf(raw.repeat, REPEATS, 'none'), done: raw.done === true, notes: str(raw.notes, LIMITS.notes) };
+    return { id: str(raw.id, 80) || uid('rem'), title, date, itemId: itemIds && itemIds.has(itemId) ? itemId : '', repeat: oneOf(raw.repeat, REPEATS, 'none'), done: raw.done === true, notes: str(raw.notes, LIMITS.notes), updatedAt: str(raw.updatedAt, 40) };
   }
   function dedupeIds(list) {
     const seen = new Set();
@@ -325,10 +325,15 @@
   }
   function mergeStates(current, incoming) {
     const a = sanitizeState(current), b = sanitizeState(incoming);
+    // Same id on both sides: the newer edit wins, so merging an older
+    // backup never silently overwrites newer work. Ties go to the
+    // incoming copy (an explicit restore), and records without a
+    // timestamp (older backups) never beat timestamped ones.
+    const newer = (x, y) => (y.updatedAt || '') >= (x.updatedAt || '') ? y : x;
     const byId = new Map(a.items.map(i => [i.id, i]));
-    for (const i of b.items) byId.set(i.id, i);
+    for (const i of b.items) byId.set(i.id, byId.has(i.id) ? newer(byId.get(i.id), i) : i);
     const remById = new Map(a.reminders.map(r => [r.id, r]));
-    for (const r of b.reminders) remById.set(r.id, r);
+    for (const r of b.reminders) remById.set(r.id, remById.has(r.id) ? newer(remById.get(r.id), r) : r);
     return sanitizeState({ settings: a.settings, rooms: a.rooms.concat(b.rooms), categories: a.categories.concat(b.categories), items: Array.from(byId.values()), reminders: Array.from(remById.values()) });
   }
 

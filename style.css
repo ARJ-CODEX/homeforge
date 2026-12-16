@@ -148,3 +148,34 @@ input,select,textarea{min-width:0}
 @media print{table{min-width:0}}
 
 input[type="checkbox"]{width:24px;height:24px;accent-color:var(--gold);justify-self:start;cursor:pointer}
+
+/* Narrow screens and large fonts: grids shrink to the available width
+   instead of forcing a wider layout, tables wrap instead of hiding
+   columns behind sideways scrolling, and nav labels stay readable. */
+.cols4{grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
+.cols2{grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+.item-grid{grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr))}
+.room-plan{grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr))}
+.form-grid{grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))}
+.attach-grid{grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr))}
+.alert-banner{margin-bottom:16px}
+.alert-banner h2{color:var(--red-l)}
+#viewTitle,#viewSub,.brand strong{overflow-wrap:anywhere}
+@media (max-width:860px){
+  #nav button{font-size:11px;letter-spacing:0;line-height:1.15;min-height:58px}
+  .nav-label{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+}
+@media (max-width:640px){
+  table,.card table{min-width:0}
+  th,td{overflow-wrap:anywhere}
+  .kv{grid-template-columns:minmax(0,110px) minmax(0,1fr)}
+  .modal{padding:16px}
+  .modal-foot{bottom:-16px}
+}
+@media (max-width:420px){
+  .kv{grid-template-columns:minmax(0,1fr)}
+  .kv dt{font-weight:700}
+  .bar-row{grid-template-columns:minmax(0,84px) minmax(0,1fr) minmax(0,76px)}
+  #main{padding-left:10px;padding-right:10px}
+  .card{padding:14px}
+}

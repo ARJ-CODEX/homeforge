@@ -50,3 +50,18 @@ Recorded during HomeForge 1.0.0 development (2026-12-16) for reuse across FORGE 
 
 - Entitlements live in one `FEATURES` table in `core.js`: every shipped feature is `free`; planned Pro extras (cloud sync, automatic backups, multiple homes, advanced reports) are declared but not built or locked.
 - License keys (`HF-XXXX-XXXX-XXXX-XXXC` with a check character) are format-validated locally and stored only as a masked hint with `pending` status. Local data can never grant Pro — sanitising downgrades any imported/edited `active` status to `pending` until real A.R.J verification exists. No fake activation, checkout, wallet addresses or sponsor links; placeholders say “coming soon” and point to the official project page as the only future source of payment details (anti-scam).
+
+## Re-review lessons
+
+- **Two tabs are two writers.** Without a `storage` listener, the stale tab's next save silently overwrites the other tab's work. Track the last storage text this tab read/wrote, load external changes when idle, defer while a dialog is open, and refuse a stale save.
+- **Preserved data needs a way out.** Keeping corrupt bytes under a rescue key is only half a recovery path; without a download/delete UI they are stranded, and a 4-second toast is not notice. Show a persistent banner plus a Settings recovery section, and say plainly when preservation itself failed.
+- **A failed snapshot must delete the stale one.** Otherwise Undo restores an earlier state while claiming to undo the latest operation.
+- **`minmax(270px, 1fr)` forces layout width on a 280px phone.** Use `minmax(min(270px, 100%), 1fr)` everywhere, let tables wrap under 640px instead of hiding columns behind sideways scrolling, and keep nav labels at a readable size that wraps.
+- **Merge by timestamp.** Incoming-wins merge lets an old backup overwrite newer edits; compare `updatedAt` per record (reminders need the field too) and keep the newer version.
+
+## Contributor credit policy
+
+- Verified bug reporters may opt in to public credit by chosen display name and GitHub profile.
+- Never publish contributor credit without both verification and explicit consent; anonymous and pseudonymous reporting must remain available.
+- Keep private data, secrets, and sensitive security details out of public reports and contributor entries.
+- Credit is recognition only and does not change A.R.J ownership, copyright, licensing, payment, or decision authority.
