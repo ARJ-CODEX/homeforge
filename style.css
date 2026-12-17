@@ -185,3 +185,13 @@ input[type="number"], input[inputmode="numeric"], input[inputmode="decimal"] {
   direction: ltr; text-align: left;
   font-variant-numeric: lining-nums tabular-nums;
 }
+
+/* Overflow audit 2026-12-17 (Group 7): bottom-nav labels were 10.5px at
+   <=860px, below the readable floor. 12px still fits (ellipsis guard on
+   .nav-label remains). */
+@media (max-width:860px){#nav button{font-size:12px;letter-spacing:-.2px}}
+/* Overflow audit 2026-12-17 (Group 7): saved item with a long unbroken
+   name/serial and a 13-digit price overflowed .item-card/.room-tile
+   text rows (scrollWidth 426-524px in a ~314px card). Wrap anywhere. */
+.item-card,.room-tile{min-width:0;overflow:hidden}
+.item-card div,.room-tile div{overflow-wrap:anywhere;min-width:0;font-variant-numeric:tabular-nums}

@@ -70,3 +70,28 @@ Recorded during HomeForge 1.0.0 development (2026-12-16) for reuse across FORGE 
 
 - Root-exit prompt was missing: Android Back / desktop close exited silently. The shipped Android shell is the manual WebView shell in `native-build/build-android-shells.py`, not Capacitor, so Capacitor `backButton` listeners never fire in the APK; the shell now delegates Back to `window.__arjBack()` and the web layer asks Stay/Exit at root, with stronger wording for unsaved data or running operations. Desktop close asks through `window.__arjRequestExit()`.
 - Lesson: verify which native shell actually ships before trusting framework back handlers; test root Back, dirty-form Back, and window close on a real device/desktop before release.
+
+## Permanent-test audit 2026-12-17 (group A, Android early)
+
+- Evidence grading is mandatory: mock/unit = E1, real Chromium/dex/APK
+  tools = E2, packaged artifact = E3, real phone/hardware = E4. This audit
+  reached E2 (real Chromium overflow/CSP/focus/Back checks, real
+  aapt2/dexdump on the staged APK); real-phone install/launch/Back/icon
+  framing is still E4-untested and must be stated upfront.
+- Added `tests/permanent-tests.test.mjs` (10 tests): strict CSP with no
+  `unsafe-inline`, no inline style attributes or injected `<style>`
+  (dynamic widths via CSSOM only — the GameBoostForge 100%-bar trap),
+  root Back Stay/Exit + Escape + single-dialog guard + focus restore,
+  maskable icon opaque full-bleed verified from real PNG pixels,
+  overflow guards, timer cleanup (no `unref`), service-worker precache
+  completeness, corrupt-data/busy guards, hostile core inputs.
+- Android shell: added adaptive-icon layers (foreground artwork fitted
+  inside the 66/108 safe circle), round icons for every density, and
+  `android:roundIcon`; removed the unused INTERNET permission (the app
+  makes no network requests; external links open in the browser).
+  Dex completeness re-verified: 7 classes including anonymous `$1`-`$4`
+  and `ArjBridge` (the HabitForge crash lesson).
+- Fixed path traversal: imported attachment names kept directory parts (`../../evil.pdf`) and flowed into download filenames. `sanitizeAttachment` now strips every path segment and control/unsafe characters; regression-tested. Maskable icon was transparent; rebuilt opaque full-bleed inside the safe circle. SW cache bumped.
+
+## Desktop overflow audit Group 7 (2026-12-17)
+- Electron/Xvfb at 800x600, 1024x768, 1280x800, default + 22px root font: bottom-nav labels were 10.5px at <=860px, and a saved item with a long unbroken name/serial plus a 13-digit price overflowed .item-card/.room-tile text rows (scrollWidth up to 524px in a ~314px card). Fixed in style.css (12px nav labels, overflow-wrap:anywhere + tabular numerals on card rows); SW cache homeforge-v11, test pin updated. Re-test 64/64 checks pass, suite 36/36. Real Windows desktop untested.

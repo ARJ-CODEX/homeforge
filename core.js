@@ -188,7 +188,10 @@
   }
   function sanitizeAttachment(raw, budget) {
     if (!isPlainObject(raw)) return null;
-    const name = str(raw.name, 160) || 'Attachment';
+    // Path-traversal guard: an imported attachment name must never carry
+    // directory separators or control characters into a download filename.
+    const name = (str(raw.name, 160).split(/[\\/]/).pop() || '')
+      .replace(/[\u0000-\u001f\u007f<>:"|?*]/g, '_').trim() || 'Attachment';
     const type = str(raw.type, 80).toLowerCase();
     const allowed = /^(image\/(png|jpeg|gif|webp)|application\/pdf|text\/plain)$/.test(type);
     if (!allowed) return null;

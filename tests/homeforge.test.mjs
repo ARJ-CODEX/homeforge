@@ -155,15 +155,16 @@ test('redesigned icon: dimensions, ICO entries, shield/spark SVG, no white', () 
   assert.ok(svg.includes('warranty shield'), 'shield concept in SVG');
   assert.ok(svg.includes('service spark'), 'spark concept in SVG');
   assert.ok(!/#fff(fff)?\b|white/i.test(svg), 'no white/off-white in SVG');
-  assert.ok(read('sw.js').includes('homeforge-v9'), 'cache bumped for robustness pass');
+  assert.ok(read('sw.js').includes('homeforge-v11'), 'cache bumped for robustness pass');
   assert.ok(read('assets/make_icons.py').includes('warranty shield'));
-  // Framing law, pixel by pixel: maskable is the same complete framed mark
-  // (transparent outside the frame, black only inside), no white/off-white,
-  // and the whole frame lies inside a full-canvas circle mask -- the
-  // strictest of circle/squircle/rounded-square -- so nothing is cropped.
+  // Framing law, pixel by pixel: the any-purpose icon is the complete
+  // framed mark (transparent outside the frame), no white/off-white, and
+  // the whole frame lies inside a full-canvas circle mask so nothing is
+  // cropped. The maskable icon is a separate opaque full-bleed render
+  // (artwork inside the 66/108 safe circle; opacity in permanent-tests).
   const buf = readFileSync(root + 'icon-512.png');
-  assert.ok(buf.equals(readFileSync(root + 'icon-maskable-512.png')),
-    'maskable icon must be the same complete framed mark, not full-bleed');
+  assert.ok(!buf.equals(readFileSync(root + 'icon-maskable-512.png')),
+    'maskable icon must be the opaque full-bleed render, not the transparent any-purpose icon');
   const idat = [];
   for (let off = 8; off < buf.length;) {
     const len = buf.readUInt32BE(off), type = buf.toString('ascii', off + 4, off + 8);
