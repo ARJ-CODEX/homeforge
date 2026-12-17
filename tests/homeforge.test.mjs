@@ -155,7 +155,7 @@ test('redesigned icon: dimensions, ICO entries, shield/spark SVG, no white', () 
   assert.ok(svg.includes('warranty shield'), 'shield concept in SVG');
   assert.ok(svg.includes('service spark'), 'spark concept in SVG');
   assert.ok(!/#fff(fff)?\b|white/i.test(svg), 'no white/off-white in SVG');
-  assert.ok(read('sw.js').includes('homeforge-v8'), 'cache bumped for robustness pass');
+  assert.ok(read('sw.js').includes('homeforge-v9'), 'cache bumped for robustness pass');
   assert.ok(read('assets/make_icons.py').includes('warranty shield'));
   // Framing law, pixel by pixel: maskable is the same complete framed mark
   // (transparent outside the frame, black only inside), no white/off-white,
@@ -390,5 +390,6 @@ test('multi-tab, corrupt recovery, snapshot honesty, overflow guards', () => {
   const css = read('style.css');
   assert.match(css, /minmax\(min\(270px,100%\),1fr\)/, 'item grid cannot force a wider layout');
   assert.match(css, /table,\.card table\{min-width:0\}/, 'tables wrap on narrow screens');
-  assert.match(css, /#nav button\{font-size:11px/, 'mobile nav labels stay readable');
+  assert.match(css, /#nav button\{font-size:10\.5px/, 'mobile nav labels stay readable');
+  assert.match(css, /\.nav-label\{white-space:nowrap/, 'mobile nav labels never wrap mid-word');
 });

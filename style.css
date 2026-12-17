@@ -162,8 +162,8 @@ input[type="checkbox"]{width:24px;height:24px;accent-color:var(--gold);justify-s
 .alert-banner h2{color:var(--red-l)}
 #viewTitle,#viewSub,.brand strong{overflow-wrap:anywhere}
 @media (max-width:860px){
-  #nav button{font-size:11px;letter-spacing:0;line-height:1.15;min-height:58px}
-  .nav-label{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+  #nav button{font-size:10.5px;letter-spacing:-.4px;line-height:1.15;min-height:58px}
+  .nav-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
 }
 @media (max-width:640px){
   table,.card table{min-width:0}
@@ -178,4 +178,10 @@ input[type="checkbox"]{width:24px;height:24px;accent-color:var(--gold);justify-s
   .bar-row{grid-template-columns:minmax(0,84px) minmax(0,1fr) minmax(0,76px)}
   #main{padding-left:10px;padding-right:10px}
   .card{padding:14px}
+}
+
+/* A.R.J English locale template */
+input[type="number"], input[inputmode="numeric"], input[inputmode="decimal"] {
+  direction: ltr; text-align: left;
+  font-variant-numeric: lining-nums tabular-nums;
 }

@@ -30,6 +30,33 @@ if (!gotLock) {
     children.add(mainWindow);
     mainWindow.once('ready-to-show', () => mainWindow.show());
     mainWindow.on('closed', () => { children.delete(mainWindow); mainWindow = null; });
+
+  /* Back law (2026-12-17): closing the window asks Stay/Exit in-app first,
+     with a warning when unsaved work or a running operation would be lost. */
+  {
+    const w = mainWindow;
+    let allowClose = false, exitPromptOpen = false;
+    w.on("close", (event) => {
+      if (allowClose) return;
+      event.preventDefault();
+      if (exitPromptOpen) return;
+      exitPromptOpen = true;
+      w.webContents.executeJavaScript(
+        "window.__arjRequestExit ? window.__arjRequestExit() : true")
+        .then((ok) => {
+          exitPromptOpen = false;
+          if (ok) { allowClose = true; if (!w.isDestroyed()) w.close(); }
+        })
+        .catch(() => {
+          exitPromptOpen = false; allowClose = true;
+          if (!w.isDestroyed()) w.close();
+        });
+    });
+    w.webContents.on("will-prevent-unload", (event) => {
+      if (allowClose) event.preventDefault();
+    });
+  }
+
     // Block navigation away from the bundled app and deny new windows.
     mainWindow.webContents.on('will-navigate', (event, url) => {
       if (!url.startsWith('file://')) event.preventDefault();
