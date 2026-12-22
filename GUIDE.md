@@ -5,11 +5,11 @@ HomeForge is an installable app for Android and Windows by A.R.J (FORGE brand). 
 <!-- download-status:start -->
 ## Download
 
-**Current version:** 1.0.2 (2026-12-17)
+**Current version:** 1.0.3 (2026-12-22)
 
-**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/homeforge/releases) (tag `v1.0.2`)
+**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/homeforge/releases) (tag `v1.0.3`)
 
-Version 1.0.2 is a native Android release by A.R.J. Download `HomeForge-1.0.2-android.apk` from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.
+Version 1.0.3 is a native Android release by A.R.J. Download `HomeForge-1.0.3-android.apk` from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.
 
 ### Verify before installing
 
@@ -69,7 +69,7 @@ Reports shows purchase total, replacement value, service spend, value by room an
 
 ## Backup, import and export
 
-In Settings → Backup and transfer, download a full backup file (JSON, including attachments) or a spreadsheet (CSV). Restoring a backup first shows a preview — what the backup contains next to your current data, including any invalid records that would be skipped — and nothing changes until you choose Replace (swap your current data for the backup) or Merge (add the backup to what you have, keeping your current settings; for items in both, the newer edit wins, so an older backup never overwrites newer work). Before either is applied, HomeForge keeps one automatic safety backup of your current data on this device; undo from the message after restoring, or later in Settings → Backup and transfer. If storage is too full to keep that safety backup, HomeForge warns you and does not offer Undo. If you use HomeForge in two tabs, a save in one tab is loaded by the other instead of being overwritten by its older copy. Adding items from a CSV spreadsheet (with a Name column) also previews first; spreadsheet dates may be YYYY-MM-DD, MM/DD/YYYY (or DD/MM/YYYY when the first number is over 12), DD.MM.YYYY or YYYY/MM/DD, and semicolon-delimited files are accepted. Back up before changing phones or computers, then import on the new device. Imports are validated and hostile, malformed or newer-format files are rejected without touching your current data.
+In Settings → Backup and transfer, download a full backup file (JSON, including attachments) or a spreadsheet (CSV). Restoring a backup first shows a preview — what the backup contains next to your current data, including any invalid records that would be skipped — and nothing changes until you choose Replace (swap your current data for the backup) or Merge (add the backup to what you have, keeping your current settings; for items in both, the newer edit wins, so an older backup never overwrites newer work, and items, reminders, service records or attachments you deleted after the backup was made stay deleted — the preview tells you when this applies; Replace, by contrast, brings the backup back exactly as it was). Before either is applied, HomeForge keeps one automatic safety backup of your current data on this device; undo from the message after restoring, or later in Settings → Backup and transfer. If storage is too full to keep that safety backup, HomeForge stops and changes nothing until you free space. If you use HomeForge in two tabs, a save in one tab is loaded by the other instead of being overwritten by its older copy. Adding items from a CSV spreadsheet (with a Name column) also previews first; spreadsheet dates may be YYYY-MM-DD, MM/DD/YYYY (or DD/MM/YYYY when the first number is over 12), DD.MM.YYYY or YYYY/MM/DD, and semicolon-delimited files are accepted. Back up before changing phones or computers, then import on the new device. Imports are validated and hostile, malformed or newer-format files are rejected without touching your current data.
 
 ## Data safety
 
@@ -89,7 +89,7 @@ If storage is full, download a backup, then remove large attachments or clear ol
 
 ## Version
 
-HomeForge 1.0.2 · FORGE · © A.R.J. Proprietary software; see LICENSE. Project page: [github.com/ARJ-CODEX/HomeForge](https://github.com/ARJ-CODEX/HomeForge).
+HomeForge 1.0.3 · FORGE · © A.R.J. Proprietary software; see LICENSE. Project page: [github.com/ARJ-CODEX/HomeForge](https://github.com/ARJ-CODEX/HomeForge).
 
 ## Bug reports and contributor credit
 

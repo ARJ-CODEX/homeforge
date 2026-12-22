@@ -1,0 +1,12 @@
+node_modules/
+mobile/www/
+mobile/android/
+desktop/dist/
+dist/
+*.keystore
+*.jks
+key.properties
+.env
+*.log
+.DS_Store
+__pycache__/

@@ -1,7 +1,16 @@
 /* HomeForge for Windows — A.R.J. Secure Electron shell: sandboxed renderer,
    context isolation, no Node integration, least-privilege IPC, single instance. */
-const { app, BrowserWindow, Menu, shell, ipcMain } = require('electron');
+const { app, BrowserWindow, Menu, shell, ipcMain, dialog } = require('electron');
 const path = require('path');
+const { pathToFileURL } = require('url');
+
+// The only page this shell may ever show: the bundled index.html
+// (a #hash for in-app views is fine). Any other file:// URL — for
+// example an HTML file dragged onto the window — is refused, so
+// foreign markup never runs inside the app shell with its preload.
+const APP_PAGE = pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
+const isAppPage = (url) => typeof url === 'string' &&
+  (url === APP_PAGE || url.startsWith(APP_PAGE + '#'));
 
 app.enableSandbox();
 const gotLock = app.requestSingleInstanceLock();
@@ -54,13 +63,35 @@ if (!gotLock) {
     });
     w.webContents.on("will-prevent-unload", (event) => {
       if (allowClose) event.preventDefault();
+      else {
+        // A reload (Ctrl+R / View menu) that beforeunload tried to stop
+        // because of unsaved work or a running operation: Electron
+        // would otherwise cancel it silently with no explanation. Ask
+        // plainly instead; preventDefault() here is Electron's way of
+        // letting the unload proceed. (Window close never reaches this
+        // branch unapproved: the close handler above asks Stay/Exit
+        // first and only then sets allowClose.)
+        let choice = 0;
+        try {
+          choice = dialog.showMessageBoxSync(w, {
+            type: 'warning', buttons: ['Stay', 'Reload anyway'],
+            defaultId: 0, cancelId: 0, title: 'HomeForge',
+            message: 'Reload HomeForge?',
+            detail: 'You have unsaved changes or an operation is still running. Reloading will lose them.'
+          });
+        } catch (e) { choice = 0; /* cannot ask: stay, lose nothing */ }
+        if (choice === 1) event.preventDefault();
+      }
     });
   }
 
-    // Block navigation away from the bundled app and deny new windows.
-    mainWindow.webContents.on('will-navigate', (event, url) => {
-      if (!url.startsWith('file://')) event.preventDefault();
-    });
+    // Block navigation away from the bundled app page (including a
+    // dragged-in local HTML file) and deny new windows.
+    const guardNavigation = (event, url) => {
+      if (!isAppPage(url)) event.preventDefault();
+    };
+    mainWindow.webContents.on('will-navigate', guardNavigation);
+    mainWindow.webContents.on('will-redirect', guardNavigation);
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
       if (/^https:\/\//.test(url)) shell.openExternal(url);
       return { action: 'deny' };
@@ -78,7 +109,7 @@ if (!gotLock) {
 
   // The only IPC surface: report the app version. Payloads are validated.
   ipcMain.handle('homeforge:version', event => {
-    if (!event.senderFrame || !String(event.senderFrame.url).startsWith('file://')) throw new Error('Forbidden');
+    if (!event.senderFrame || !isAppPage(String(event.senderFrame.url))) throw new Error('Forbidden');
     return app.getVersion();
   });
 

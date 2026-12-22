@@ -87,10 +87,10 @@ test('CSV export/import round trip with formula-injection guard', () => {
   assert.throws(() => C.parseCSV('A,B\n1,2'), /Name column/);
   assert.equal(C.parseCSV('Name,Room\n"Chair, oak",Kitchen').length, 1);
 });
-test('merge keeps both sides and incoming wins on id clash', () => {
+test('merge keeps both sides and strictly newer incoming wins on id clash', () => {
   const a = C.sampleState('2026-12-16');
   const b = C.emptyState();
-  b.items = [C.sanitizeItem({ id: a.items[0].id, name: 'Renamed fridge' }), C.sanitizeItem({ name: 'New bike', room: 'Garage' })];
+  b.items = [C.sanitizeItem({ id: a.items[0].id, name: 'Renamed fridge', updatedAt: '2999-01-01T00:00:00.000Z' }), C.sanitizeItem({ name: 'New bike', room: 'Garage' })];
   const merged = C.mergeStates(a, b);
   assert.equal(merged.items.length, 6);
   assert.ok(merged.items.some(i => i.name === 'Renamed fridge'));
@@ -155,7 +155,7 @@ test('redesigned icon: dimensions, ICO entries, shield/spark SVG, no white', () 
   assert.ok(svg.includes('warranty shield'), 'shield concept in SVG');
   assert.ok(svg.includes('service spark'), 'spark concept in SVG');
   assert.ok(!/#fff(fff)?\b|white/i.test(svg), 'no white/off-white in SVG');
-  assert.ok(read('sw.js').includes('homeforge-v11'), 'cache bumped for robustness pass');
+  assert.ok(read('sw.js').includes('homeforge-v14'), 'cache bumped for robustness pass');
   assert.ok(read('assets/make_icons.py').includes('warranty shield'));
   // Framing law, pixel by pixel: the any-purpose icon is the complete
   // framed mark (transparent outside the frame), no white/off-white, and
@@ -350,7 +350,7 @@ test('offline + android icons + docs consistency', () => {
   const sw = read('sw.js');
   assert.ok(!sw.includes('cache.addAll('), 'precache must not be atomic addAll');
   assert.ok(sw.includes('Promise.all(ASSETS.map'), 'independent precache');
-  for (const f of ['index.html', 'style.css', 'core.js', 'guide.js', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon.ico']) {
+  for (const f of ['index.html', 'style.css', 'core.js', 'guide.js', 'app.js', 'locale-en.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon.ico']) {
     assert.ok(sw.includes(f), 'sw precaches ' + f);
     assert.ok(existsSync(root + f), f + ' exists for precache');
   }
@@ -386,8 +386,8 @@ test('multi-tab, corrupt recovery, snapshot honesty, overflow guards', () => {
   assert.match(app, /changed in another tab, so this change was not saved/, 'stale tab save is refused');
   assert.match(app, /downloadCorrupt/, 'preserved damaged data is downloadable');
   assert.match(app, /Preserved damaged data/, 'settings recovery section present');
-  assert.match(app, /snapshotNote\(snapshotOk\)/, 'snapshot failure is reported, undo not claimed');
-  assert.match(app, /localStorage\.removeItem\(AUTO_KEY\); \} catch \(e2\)/, 'failed snapshot clears stale undo');
+  assert.match(app, /snapshotFailedAbort\(\)/, 'snapshot failure stops destructive operations');
+  assert.match(app, /Keep any older snapshot/, 'failed snapshot keeps the older safety copy (destructive op aborts)');
   const css = read('style.css');
   assert.match(css, /minmax\(min\(270px,100%\),1fr\)/, 'item grid cannot force a wider layout');
   assert.match(css, /table,\.card table\{min-width:0\}/, 'tables wrap on narrow screens');

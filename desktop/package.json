@@ -15,6 +15,7 @@
       "../core.js",
       "../guide.js",
       "../app.js",
+      "../locale-en.js",
       "../manifest.webmanifest",
       "../icon.svg",
       "../icon-192.png",
@@ -66,5 +67,5 @@
     "dist:win:portable": "electron-builder --win portable",
     "start": "electron ."
   },
-  "version": "1.0.2"
+  "version": "1.0.3"
 }

@@ -32,11 +32,14 @@ for density, size in SIZES.items():
     resized = icon.resize((size, size), Image.LANCZOS)
     resized.save(folder / "ic_launcher.png")
     resized.save(folder / "ic_launcher_round.png")
-    # Adaptive foreground canvas is 108dp; keep the complete frame inside
-    # the central safe zone so no launcher mask can crop it.
+    # Adaptive foreground canvas is 108dp; launchers show the central
+    # 72dp and mask it (circle radius 36dp = 1/3 of the canvas). The
+    # frame's farthest point is ~0.478 of the mark's width from center,
+    # so the mark must be <= 0.697 of the canvas or a circle mask crops
+    # the frame corners (0.72 cropped them); 0.66 keeps a safe margin.
     fg_size = round(size * 108 / 48)
     foreground = Image.new("RGBA", (fg_size, fg_size), (0, 0, 0, 0))
-    inner = round(fg_size * 0.72)
+    inner = round(fg_size * 0.66)
     foreground.alpha_composite(
         icon.resize((inner, inner), Image.LANCZOS),
         ((fg_size - inner) // 2, (fg_size - inner) // 2),

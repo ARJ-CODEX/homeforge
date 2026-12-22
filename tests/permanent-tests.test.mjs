@@ -148,3 +148,45 @@ const Core = require("../core.js");
   assert.equal(Core.sanitizeAttachment({ name: "..\\..\\x.txt", type: "text/plain", dataUrl: "", size: 1 }).name, "x.txt");
   assert.equal(Core.sanitizeAttachment({ name: "a/b/c.pdf", type: "text/html", dataUrl: "", size: 1 }), null);
 });
+
+test("regression: prototype-named rooms/categories total as data in stats", () => {
+  const Core = require("../core.js");
+  for (const name of ["__proto__", "constructor", "toString", "hasOwnProperty"]) {
+    const st = Core.sanitizeState({ items: [{ name: "X", room: name, category: name, replacementValue: 100, quantity: 2 }] });
+    const s = Core.computeStats(st, "2026-12-20");
+    assert.equal(s.byRoom[name], 200, name + " room total");
+    assert.equal(s.byCategory[name], 200, name + " category total");
+    assert.equal(s.roomsUsed, 1, name + " counted as a used room");
+  }
+  assert.equal({}.polluted, undefined, "no prototype pollution");
+});
+
+test("regression: multi-paragraph guide sections render as separate paragraphs", () => {
+  // guide.js carries some bodies as arrays; textContent on an array would
+  // comma-join them into one unreadable paragraph.
+  assert.match(app, /Array\.isArray\(body\)/, "viewGuide handles array guide bodies");
+});
+
+test("regression: every asset index.html references ships in sw/mobile/desktop lists", () => {
+  const refs = [...index.matchAll(/(?:src|href)="([^"#]+)"/g)].map((m) => m[1])
+    .filter((r) => !/^(https?:|#)/.test(r));
+  assert.ok(refs.includes("locale-en.js"), "index references locale-en.js");
+  const prepareWww = read("mobile/scripts/prepare-www.mjs");
+  const desktopPkg = read("desktop/package.json");
+  for (const ref of refs) {
+    assert.ok(sw.includes(ref), "sw precaches " + ref);
+    assert.ok(prepareWww.includes(ref), "mobile www includes " + ref);
+    assert.ok(desktopPkg.includes("../" + ref), "desktop package includes " + ref);
+  }
+});
+
+test("regression: scientific-notation prices parse as written, decorated prices still strip", () => {
+  const Core = require("../core.js");
+  const price = (v) => Core.sanitizeItem({ name: "x", purchasePrice: v }).purchasePrice;
+  assert.equal(price("1e3"), 1000);
+  assert.equal(price("1E+03"), 1000);
+  assert.equal(price("1,234.56"), 1234.56);
+  assert.equal(price("$1,200"), 1200);
+  assert.equal(price("-5"), 0);
+  assert.equal(price("abc"), 0);
+});

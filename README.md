@@ -7,11 +7,11 @@
 <!-- download-status:start -->
 ## Download
 
-**Current version:** 1.0.2 (2026-12-17)
+**Current version:** 1.0.3 (2026-12-22)
 
-**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/homeforge/releases) (tag `v1.0.2`)
+**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/homeforge/releases) (tag `v1.0.3`)
 
-Version 1.0.2 is a native Android release by A.R.J. Download `HomeForge-1.0.2-android.apk` from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.
+Version 1.0.3 is a native Android release by A.R.J. Download `HomeForge-1.0.3-android.apk` from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.
 
 ### Verify before installing
 
@@ -28,7 +28,7 @@ Back inside HomeForge works immediately: it closes the open panel, sheet, or vie
 ## Install
 
 ### Android (APK)
-1. Download `HomeForge` APK from the release provided by A.R.J (built by the `HomeForge Android APK` workflow in `.github/workflows/android.yml`).
+1. Download the signed `HomeForge` APK from the official GitHub Release provided by A.R.J. (The `HomeForge Android APK` workflow in `.github/workflows/android.yml` only builds an unsigned debug test APK with a SHA-256 checksum file; it is not the signed release.)
 2. Open the APK on your phone. If Android asks, allow installation from your browser or file manager — only for APKs you received from A.R.J.
 3. Tap **Install**. The gold house icon with its red warranty shield and service spark appears on your home screen; the app opens full-screen and works offline.
 
@@ -37,7 +37,7 @@ Back inside HomeForge works immediately: it closes the open panel, sheet, or vie
 2. **Portable:** run `HomeForge-Portable-<version>.exe` directly — no installation, works from any folder or USB drive.
 3. Windows SmartScreen may warn about unsigned builds. Only continue for files you received from A.R.J.
 
-Both Windows builds are produced by the `HomeForge Windows installer and portable` workflow (`.github/workflows/windows.yml`) using Electron with a sandboxed renderer, context isolation and no Node integration.
+Windows builds use Electron with a sandboxed renderer, context isolation and no Node integration; the `HomeForge Windows installer and portable` workflow (`.github/workflows/windows.yml`) builds unsigned installer/portable artifacts, and only files published by A.R.J in GitHub Releases are official downloads.
 
 > The shared web code in this repository is the implementation foundation used by the Android and Windows apps. It can also be installed as a PWA from a browser, but the supported products are the Android and Windows apps above.
 
@@ -67,14 +67,21 @@ See [GUIDE.md](GUIDE.md) — the same complete guide is built into the app under
 ## Build from source
 
 ```bash
-# Tests (Node 22+)
-node --test tests/*.test.mjs
+# Tests (Node 22+; npm test first stages mobile/www, which a clean
+# checkout does not have, then runs the suite)
+npm test
 
-# Android APK (requires Android SDK / Android Studio)
-cd mobile && npm install && npx cap add android && npm run apk:debug
+# Android APK (requires Android SDK / Android Studio). The patch and
+# icon steps are required: they remove the INTERNET permission, disable
+# cloud backup/device transfer, stamp the version, and replace the
+# default launcher icon with the HomeForge mark.
+cd mobile && npm ci && npx cap add android && npx cap sync android && cd ..
+node mobile/scripts/patch-android.mjs
+python3 -m pip install pillow && python3 mobile/scripts/make-android-icons.py
+cd mobile/android && ./gradlew assembleDebug
 
 # Windows installer + portable (on Windows)
-cd desktop && npm install && npm run dist:win
+cd desktop && npm ci && npm run dist:win
 ```
 
 Release builds are unsigned unless A.R.J provides signing keys; see `docs/RESEARCH.md` for platform notes and limitations.

@@ -162,6 +162,20 @@ def clean_alpha(img):
 def resized(img, size):
     return clean_alpha(img.resize((size, size), Image.LANCZOS))
 
+def make_maskable(icon, size=512):
+    # Maskable icons must be opaque full-bleed: launchers mask them to
+    # circle/squircle/rounded shapes, so transparency would show through
+    # as holes. The complete framed mark is scaled down onto glossy
+    # black so its farthest frame point (~0.478 of the mark's width
+    # from center) stays inside the central 80% safe-zone circle
+    # (radius 0.4 of canvas): 0.776 * 0.478 ~= 0.371 < 0.4, no cropping.
+    canvas = Image.new('RGBA', (size, size), BLACK)
+    inner = round(size * 0.776)
+    canvas.alpha_composite(resized(icon, inner),
+                           ((size - inner) // 2, (size - inner) // 2))
+    return canvas
+
+
 def save(img, name, size):
     resized(img, size).save(os.path.join(ROOT, name))
     print(name, size)
@@ -171,7 +185,8 @@ if __name__ == '__main__':
     icon = draw_icon()
     save(icon, 'icon-192.png', 192)
     save(icon, 'icon-512.png', 512)
-    save(icon, 'icon-maskable-512.png', 512)  # same complete framed mark
+    make_maskable(icon, 512).save(os.path.join(ROOT, 'icon-maskable-512.png'))
+    print('icon-maskable-512.png', 512)  # opaque full-bleed, frame in safe zone
     save(icon, 'apple-touch-icon.png', 180)
     save(icon, 'assets/icon-1024.png', 1024)
     entries = [resized(icon, s) for s in (16, 24, 32, 48, 64, 128, 256)]
