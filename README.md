@@ -7,17 +7,17 @@
 <!-- download-status:start -->
 ## Download
 
-**Current version:** 1.0.3 (2026-12-22)
+**Current version:** 1.0.4 (2026-12-26)
 
-**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/homeforge/releases) (tag `v1.0.3`)
+**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/homeforge/releases) (tag `v1.0.4`)
 
-Version 1.0.3 is a native Android release by A.R.J. Download `HomeForge-1.0.3-android.apk` from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.
+Version 1.0.4 is a native Android release by A.R.J. Download `HomeForge-1.0.4-android.apk` from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.
 
 ### Verify before installing
 
 - Download only from the official GitHub Releases page above.
 - Verify the SHA-256 checksum of every downloaded asset against `SHA256SUMS` published with this release before installing or running it; checksum verification does not replace code signing.
-- No Pro checkout, sponsor link, crypto gateway, or wallet address is configured in this release, and no payment is taken in the app. The free version is complete.
+- No Pro checkout is configured in this release, and no payment is taken in the app. To support A.R.J, use the coffee (donate) icon in the app or the official donate page: https://arj-donate.pages.dev. The free version is complete.
 - See [CHANGELOG.md](CHANGELOG.md) for version history and update notes. Back up or export your data before updating when the app provides an export option.
 <!-- download-status:end -->
 
@@ -58,7 +58,7 @@ Windows builds use Electron with a sandboxed renderer, context isolation and no 
 
 ## Free and Pro
 
-Everything in HomeForge today is free and stays free — inventory, rooms, warranty/service reminders, photos and documents, reports, and full backup/restore; nothing is locked. The app includes entitlement flags and a **Settings → HomeForge Pro & support** section ready for planned Pro extras (cloud sync, automatic scheduled backups, multiple homes, advanced valuation reports) activated by license key (`HF-XXXX-XXXX-XXXX-XXXX`, format-validated locally; keys are not issued yet and a saved key stays pending verification). Sponsor links and a crypto payment gateway are placeholders only for now: no wallet addresses or checkout are published in the app, and official payment details will only ever appear on the project page above.
+Everything in HomeForge today is free and stays free — inventory, rooms, warranty/service reminders, photos and documents, reports, and full backup/restore; nothing is locked. The app includes entitlement flags and a **Settings → HomeForge Pro & support** section ready for planned Pro extras (cloud sync, automatic scheduled backups, multiple homes, advanced valuation reports) activated by license key (`HF-XXXX-XXXX-XXXX-XXXX`, format-validated locally; keys are not issued yet and a saved key stays pending verification). No Pro checkout is configured yet. To support A.R.J, use the coffee (donate) icon in the app or the official donate page: https://arj-donate.pages.dev — only trust donation details on that official page.
 
 ## User guide
 

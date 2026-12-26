@@ -91,7 +91,7 @@ test('R13 failed save does not leave unsaved stuck on after rollback', () => {
 
 test('R13 service worker cache bumped: installs v14, retires v13 only (behavioral)', async () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /const CACHE = 'homeforge-v14';/);
+  assert.match(sw, /const CACHE = 'homeforge-v16';/);
   const handlers = {}, opened = [], deleted = [];
   const ctx = {
     self: {
@@ -101,7 +101,7 @@ test('R13 service worker cache bumped: installs v14, retires v13 only (behaviora
       registration: { scope: 'https://example.github.io/homeforge/' }
     },
     caches: {
-      keys: () => Promise.resolve(['homeforge-v13', 'homeforge-v14', 'otherapp-v3']),
+      keys: () => Promise.resolve(['homeforge-v14', 'homeforge-v15', 'otherapp-v3']),
       delete: k => { deleted.push(k); return Promise.resolve(true); },
       open: name => { opened.push(name);
         return Promise.resolve({ add: () => Promise.resolve(), put: () => {} }); },
@@ -115,9 +115,9 @@ test('R13 service worker cache bumped: installs v14, retires v13 only (behaviora
   let waited;
   handlers.install({ waitUntil: p => { waited = p; } });
   await waited;
-  assert.deepEqual(opened, ['homeforge-v14'], 'current shell cached under the new name');
+  assert.deepEqual(opened, ['homeforge-v16'], 'current shell cached under the new name');
   handlers.activate({ waitUntil: p => { waited = p; } });
   await waited;
-  assert.deepEqual(deleted, ['homeforge-v13'],
+  assert.deepEqual(deleted, ['homeforge-v14', 'homeforge-v15'],
     'stale round-8 shell retired; current and other apps untouched');
 });

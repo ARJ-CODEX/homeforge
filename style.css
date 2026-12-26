@@ -34,7 +34,6 @@ textarea{min-height:76px;resize:vertical}label{font-size:13.5px;color:var(--mute
 #main{padding:22px;max-width:1240px;width:100%;margin:0 auto;animation:rise .35s ease both}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes pop{from{opacity:0;transform:scale(.96) translateY(10px)}to{opacity:1;transform:none}}
-.app-foot{padding:18px 22px;color:var(--muted);font-size:13px;text-align:center}
 .muted{color:var(--muted)}.small{font-size:13px}.grid{display:grid;gap:16px}.cols4{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}.cols2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
 .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);animation:pop .3s ease both}
 .card h2,.card h3{margin:0 0 10px;color:var(--gold-l)}
@@ -122,8 +121,6 @@ details.optional summary{cursor:pointer;color:var(--gold);font-weight:700;paddin
   .empty{padding:30px 16px}
 }
 
-.app-foot a{color:var(--muted)}
-
 @media (max-width:860px){#rail{padding:8px 4px}}
 
 /* Robustness pass: long names/values never overflow or misalign. */
@@ -206,3 +203,49 @@ input[type="number"], input[inputmode="numeric"], input[inputmode="decimal"] {
 .arj-exit-btn{min-height:48px;padding:12px 26px;border-radius:999px;cursor:pointer;font:inherit;font-weight:700;font-size:1rem}
 .arj-exit-btn-primary{border:1px solid #f5c542;color:#fff;background:linear-gradient(180deg,#ff3350,#e8102e 55%,#8f0a1d);box-shadow:0 8px 22px rgba(232,16,46,.45),inset 0 1px 0 rgba(255,255,255,.5)}
 .arj-exit-btn-stay{border:1px solid #f5c542;color:#f5c542;background:linear-gradient(180deg,#2c2c34,#0b0b0f);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+
+/* A.R.J links: GitHub, apps home, donate */
+.arj-links{display:flex;align-items:center;justify-content:center;gap:14px}
+.arj-links a{width:46px;height:46px;flex:none;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#f6d365;background:linear-gradient(160deg,#23232f,#101016);border:1px solid rgba(232,183,58,.55);box-shadow:0 8px 20px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,240,190,.28);transition:transform .18s cubic-bezier(.22,.9,.28,1);text-decoration:none}
+.arj-links a:hover{transform:translateY(-2px) scale(1.04);border-color:#e01e2b}
+.arj-links a:active{transform:scale(.93)}
+.arj-links a:focus-visible{outline:2px solid #f6d365;outline-offset:2px}
+.arj-links svg{width:25px;height:25px;fill:currentColor}
+.arj-links img{width:100%;height:100%;object-fit:cover;display:block}
+.arj-copy{margin:5px 0 0;text-align:center;color:#aa9c78;font-size:12.5px;letter-spacing:.4px}
+@media(prefers-reduced-motion:reduce){.arj-links a{transition:none;}}
+
+
+/* A.R.J links placement (truly menu-only): HomeForge has a mobile
+   bottom nav, so there is no footer bar and no icon row above that nav
+   in any state. On phones the three circular icons and the copyright
+   live only inside the A.R.J panel in Settings (reachable from the
+   bottom nav); the rail footer is hidden and its strip is reclaimed,
+   so the bottom band is exactly the nav row. On larger screens the
+   side-rail footer shows the set and the Settings panel is hidden, so
+   exactly one set is visible at any size. The shell is 100dvh, #main
+   is the only scroller and ends above the reserved bottom-nav band on
+   phones, so nothing overlaps anything. */
+html,body{height:100dvh}
+body{padding-bottom:0;overflow:hidden}
+#app{height:100dvh;min-height:0}
+#rail{height:100%;min-height:0}
+#nav{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+.rail-foot{flex:none}
+#shell{min-height:0}
+#topbar{flex:none}
+#main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#toastRoot{bottom:calc(20px + env(safe-area-inset-bottom,0px))!important}
+.arj-panel{margin-top:16px;text-align:center}
+@media (min-width:861px){
+  .arj-panel{display:none}
+}
+@media (max-width:860px){
+  :root{--arj-rail-h:calc(70px + env(safe-area-inset-bottom,0px))}
+  #shell{padding-bottom:var(--arj-rail-h)}
+  #main{padding-bottom:16px}
+  #rail{bottom:0;height:var(--arj-rail-h);gap:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));overflow:hidden;flex-wrap:nowrap}
+  .brand,.rail-foot{display:none!important}
+  #nav{overflow:visible}
+  #toastRoot{bottom:calc(var(--arj-rail-h) + 12px)!important}
+}

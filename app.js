@@ -279,7 +279,6 @@
     if (n) n.textContent = state.items.length + ' items · ' + (bytes / 1024).toFixed(0) + ' KB on this device' + (bytes > 4200000 ? ' · storage nearly full' : '');
   }
 
-  const REPO_URL = 'https://github.com/ARJ-CODEX/HomeForge';
   const VIEWS = [
     ['dashboard', '⌂', 'Home'], ['inventory', '▦', 'Items'], ['rooms', '⌗', 'Rooms'],
     ['reminders', '◔', 'Reminders'], ['reports', '▤', 'Reports'], ['guide', '?', 'Guide'], ['settings', '⚙', 'Settings']
@@ -715,10 +714,7 @@
       // own <p> instead of letting textContent comma-join the array.
       for (const para of (Array.isArray(body) ? body : [body])) card.appendChild(el('p', '', para));
     }
-    const foot = el('p', 'muted');
-    foot.append(document.createTextNode('HomeForge · FORGE · © A.R.J · '));
-    const link = el('a', '', 'github.com/ARJ-CODEX/HomeForge'); link.href = REPO_URL; link.target = '_blank'; link.rel = 'noopener';
-    foot.appendChild(link);
+    const foot = el('p', 'muted', 'HomeForge · FORGE · © A.R.J.');
     card.appendChild(foot);
     main.appendChild(card);
   }
@@ -794,6 +790,37 @@
     // life of the page.
     input.addEventListener('cancel', cleanup);
     input.click();
+  }
+  // A.R.J links panel: on phones the bottom nav carries no icon row, so
+  // the three circular links and the copyright live inside this Settings
+  // panel surface. On larger screens the side-rail footer shows the set
+  // instead and CSS hides this panel, so exactly one set is ever visible.
+  function arjLinksPanel() {
+    const panel = el('section', 'card arj-panel');
+    panel.appendChild(el('h2', '', 'A.R.J'));
+    const nav = el('nav', 'arj-links');
+    nav.setAttribute('aria-label', 'A.R.J links');
+    const mkLink = (href, label, title) => {
+      const a = document.createElement('a');
+      a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.setAttribute('aria-label', label); a.title = title;
+      nav.appendChild(a);
+      return a;
+    };
+    const gh = mkLink('https://github.com/ARJ-CODEX', 'A.R.J on GitHub', 'GitHub');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z');
+    svg.appendChild(path); gh.appendChild(svg);
+    const home = mkLink('https://arj-apps.pages.dev', 'A.R.J apps', 'A.R.J apps');
+    const homeImg = document.createElement('img'); homeImg.src = 'arj-home.webp'; homeImg.alt = '';
+    home.appendChild(homeImg);
+    const donate = mkLink('https://arj-donate.pages.dev', 'Support A.R.J', 'Support A.R.J');
+    const donateImg = document.createElement('img'); donateImg.src = 'arj-donate.webp'; donateImg.alt = '';
+    donate.appendChild(donateImg);
+    panel.append(nav, el('p', 'arj-copy', '© A.R.J'));
+    return panel;
   }
   function viewSettings(main) {
     const s = state.settings;
@@ -873,12 +900,10 @@
 
     main.appendChild(proSection());
 
+    main.appendChild(arjLinksPanel());
+
     const about = el('section', 'card'); about.style.marginTop = '16px';
     about.append(el('h2', '', 'About'), el('p', '', 'HomeForge · FORGE · © A.R.J. Installable app for Android and Windows; works fully offline with no account. See the Guide for installation, data safety and troubleshooting.'));
-    const repo = el('p', 'muted');
-    repo.append(document.createTextNode('Project page: '));
-    const repoLink = el('a', '', 'github.com/ARJ-CODEX/HomeForge'); repoLink.href = REPO_URL; repoLink.target = '_blank'; repoLink.rel = 'noopener';
-    repo.appendChild(repoLink); about.appendChild(repo);
     if (deferredInstall) {
       const install = el('button', 'btn primary small', 'Install HomeForge on this device'); install.type = 'button';
       install.addEventListener('click', async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); });
@@ -914,7 +939,7 @@
     const card = el('section', 'card'); card.style.marginTop = '16px';
     card.append(el('h2', '', 'HomeForge Pro & support'),
       el('p', '', 'Everything in HomeForge today is free and stays free: inventory, rooms, warranty and service reminders, photos and documents, reports, and full backup/restore. Nothing is locked.'),
-      el('p', 'muted', 'Planned Pro extras (not available yet): cloud sync between devices, automatic scheduled backups, multiple homes, and advanced valuation reports. When A.R.J launches Pro, it will be activated with a license key; sponsor and crypto payment options will be published on the project page first.'));
+      el('p', 'muted', 'Planned Pro extras (not available yet): cloud sync between devices, automatic scheduled backups, multiple homes, and advanced valuation reports. When A.R.J launches Pro, it will be activated with a license key. No Pro checkout is configured yet.'));
     const status = el('p', '');
     status.append(el('strong', '', 'Current plan: '),
       document.createTextNode(pro.status === 'pending'
@@ -946,15 +971,8 @@
       bar.appendChild(remove);
     }
     card.appendChild(bar);
-    const support = el('p', 'muted', 'Support HomeForge: sponsor links and a crypto payment option are coming soon. They will only ever be published by A.R.J on the project page (github.com/ARJ-CODEX/HomeForge) — never send payment to an address from anywhere else.');
+    const support = el('p', 'muted', 'Support HomeForge: use the coffee (donate) icon in the A.R.J panel in Settings (or in the side menu on larger screens) — it opens the official donate page. Only trust donation details on that official page; never send payment to an address or link from anywhere else.');
     card.appendChild(support);
-    const supportBar = el('div', 'row-actions');
-    for (const label of ['Sponsor HomeForge — coming soon', 'Pay with crypto — coming soon']) {
-      const b = el('button', 'btn ghost', label); b.type = 'button'; b.disabled = true;
-      b.setAttribute('aria-disabled', 'true');
-      supportBar.appendChild(b);
-    }
-    card.appendChild(supportBar);
     return card;
   }
   function listManager(title, key) {

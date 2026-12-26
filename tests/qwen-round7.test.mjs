@@ -110,7 +110,7 @@ test('R7 F12 npm test stages mobile/www on a clean checkout (behavioral)', () =>
     join(dir, 'mobile', 'scripts', 'prepare-www.mjs'));
   for (const f of ['index.html', 'style.css', 'core.js', 'guide.js', 'app.js', 'locale-en.js',
     'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png',
-    'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon.ico'])
+    'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon.ico', 'arj-home.webp', 'arj-donate.webp'])
     copyFileSync(new URL('../' + f, import.meta.url), join(dir, f));
   assert.equal(existsSync(join(dir, 'mobile', 'www')), false, 'clean checkout has no www');
   execFileSync(process.execPath, [join(dir, 'mobile', 'scripts', 'prepare-www.mjs')]);

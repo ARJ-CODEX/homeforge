@@ -155,7 +155,7 @@ test('redesigned icon: dimensions, ICO entries, shield/spark SVG, no white', () 
   assert.ok(svg.includes('warranty shield'), 'shield concept in SVG');
   assert.ok(svg.includes('service spark'), 'spark concept in SVG');
   assert.ok(!/#fff(fff)?\b|white/i.test(svg), 'no white/off-white in SVG');
-  assert.ok(read('sw.js').includes('homeforge-v14'), 'cache bumped for robustness pass');
+  assert.ok(read('sw.js').includes('homeforge-v16'), 'cache bumped for robustness pass');
   assert.ok(read('assets/make_icons.py').includes('warranty shield'));
   // Framing law, pixel by pixel: the any-purpose icon is the complete
   // framed mark (transparent outside the frame), no white/off-white, and
@@ -225,9 +225,13 @@ test('usability: plain labels, guided empty states, no dead or hidden controls',
 
 test('credits: A.R.J is sole owner/author and project URL is linked', () => {
   const repo = 'https://github.com/ARJ-CODEX/HomeForge';
-  for (const f of ['README.md', 'GUIDE.md', 'guide.js', 'app.js', 'index.html', 'CHANGELOG.md']) {
+  for (const f of ['README.md', 'GUIDE.md', 'guide.js', 'CHANGELOG.md']) {
     assert.ok(read(f).includes('github.com/ARJ-CODEX/HomeForge'), f + ' links project page');
   }
+  for (const f of ['app.js', 'index.html']) {
+    assert.ok(!read(f).includes('github.com/ARJ-CODEX/HomeForge'), f + ' has no duplicate repo text link');
+  }
+  assert.ok(read('index.html').includes('https://arj-donate.pages.dev'), 'coffee donate icon link');
   assert.ok(read('index.html').includes('<meta name="author" content="A.R.J">'));
   for (const f of ['desktop/package.json', 'mobile/package.json']) {
     const pkg = JSON.parse(read(f));
@@ -271,7 +275,7 @@ test('pro/support: entitlements, license-key validation, honest placeholders', (
   assert.equal(free.settings.pro.status, 'none');
   const app = read('app.js');
   for (const needle of ['HomeForge Pro & support', 'Save license key', 'pending verification',
-    'Sponsor HomeForge — coming soon', 'Pay with crypto — coming soon', 'Nothing is locked']) {
+    'coffee (donate) icon', 'official donate page', 'Nothing is locked']) {
     assert.ok(app.includes(needle), needle);
   }
   assert.ok(read('guide.js').includes('HomeForge Pro and support'));

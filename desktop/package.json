@@ -19,6 +19,8 @@
       "../manifest.webmanifest",
       "../icon.svg",
       "../icon-192.png",
+      "../arj-home.webp",
+      "../arj-donate.webp",
       "../icon-512.png",
       "../icon-maskable-512.png",
       "../apple-touch-icon.png",
@@ -67,5 +69,5 @@
     "dist:win:portable": "electron-builder --win portable",
     "start": "electron ."
   },
-  "version": "1.0.3"
+  "version": "1.0.4"
 }

@@ -5,17 +5,17 @@ HomeForge is an installable app for Android and Windows by A.R.J (FORGE brand). 
 <!-- download-status:start -->
 ## Download
 
-**Current version:** 1.0.3 (2026-12-22)
+**Current version:** 1.0.4 (2026-12-26)
 
-**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/homeforge/releases) (tag `v1.0.3`)
+**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/homeforge/releases) (tag `v1.0.4`)
 
-Version 1.0.3 is a native Android release by A.R.J. Download `HomeForge-1.0.3-android.apk` from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.
+Version 1.0.4 is a native Android release by A.R.J. Download `HomeForge-1.0.4-android.apk` from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.
 
 ### Verify before installing
 
 - Download only from the official GitHub Releases page above.
 - Verify the SHA-256 checksum of every downloaded asset against `SHA256SUMS` published with this release before installing or running it; checksum verification does not replace code signing.
-- No Pro checkout, sponsor link, crypto gateway, or wallet address is configured in this release, and no payment is taken in the app. The free version is complete.
+- No Pro checkout is configured in this release, and no payment is taken in the app. To support A.R.J, use the coffee (donate) icon in the app or the official donate page: https://arj-donate.pages.dev. The free version is complete.
 - See [CHANGELOG.md](CHANGELOG.md) for version history and update notes. Back up or export your data before updating when the app provides an export option.
 <!-- download-status:end -->
 
@@ -81,7 +81,7 @@ The Back button appears whenever you are away from Home, and every dialog has Ba
 
 ## HomeForge Pro and support
 
-Everything in HomeForge today is free and stays free: inventory, rooms, warranty and service reminders, photos and documents, reports, and full backup/restore. Planned Pro extras (not available yet) are cloud sync, automatic scheduled backups, multiple homes and advanced valuation reports. In **Settings → HomeForge Pro & support** you can save a license key (form `HF-XXXX-XXXX-XXXX-XXXX`); keys are not issued yet, so saving one only checks its format and remembers its last 4 characters as pending verification — it does not pay for or unlock anything. Sponsor links and a crypto payment option are coming soon and will only ever be published by A.R.J on the project page, [github.com/ARJ-CODEX/HomeForge](https://github.com/ARJ-CODEX/HomeForge); never send payment to an address from anywhere else.
+Everything in HomeForge today is free and stays free: inventory, rooms, warranty and service reminders, photos and documents, reports, and full backup/restore. Planned Pro extras (not available yet) are cloud sync, automatic scheduled backups, multiple homes and advanced valuation reports. In **Settings → HomeForge Pro & support** you can save a license key (form `HF-XXXX-XXXX-XXXX-XXXX`); keys are not issued yet, so saving one only checks its format and remembers its last 4 characters as pending verification — it does not pay for or unlock anything. To support A.R.J, use the coffee (donate) icon in the A.R.J panel in Settings (or in the side menu on larger screens), which opens the official donate page: https://arj-donate.pages.dev. Only trust donation details on that official page; never send payment to an address or link from anywhere else.
 
 ## Troubleshooting
 
@@ -89,7 +89,7 @@ If storage is full, download a backup, then remove large attachments or clear ol
 
 ## Version
 
-HomeForge 1.0.3 · FORGE · © A.R.J. Proprietary software; see LICENSE. Project page: [github.com/ARJ-CODEX/HomeForge](https://github.com/ARJ-CODEX/HomeForge).
+HomeForge 1.0.4 · FORGE · © A.R.J. Proprietary software; see LICENSE. Project page: [github.com/ARJ-CODEX/HomeForge](https://github.com/ARJ-CODEX/HomeForge).
 
 ## Bug reports and contributor credit
 

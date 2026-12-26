@@ -4,6 +4,10 @@ Official downloads: https://github.com/ARJ-CODEX/homeforge/releases
 
 All notable changes to HomeForge are recorded here. HomeForge is proprietary software by A.R.J.
 
+## [1.0.4] - 2026-12-26
+
+- Added the A.R.J link icons (GitHub, A.R.J apps home, and the coffee donate icon opening the official donate page) and refreshed the app shell cache.
+
 ## [1.0.3] - 2026-12-22
 
 - Round-16 review fixes: undoing a service-record or attachment deletion now refreshes the item sheet that is still open, so the restored record is visible straight away instead of the sheet staying stale until it is closed and reopened (a different open dialog is never disturbed); a photo whose canvas processing fails (no 2D context, a draw/encode error on a corrupt or oversized image) now reports that it could not be processed and releases the running-operation tracking, instead of the error escaping and leaving Back/exit warning about a photo that is no longer coming; deletion tombstones are resolved before the record caps are applied, so a deleted item, reminder, service record or attachment no longer wastes a cap slot and pushes a live record past the limit — merging at the item limit now fits a new item into the slot a tombstone frees, and the preview still reports genuine cap drops.
