@@ -2,7 +2,12 @@
 
 Official downloads: https://github.com/ARJ-CODEX/homeforge/releases
 
-All notable changes to HomeForge are recorded here. HomeForge is proprietary software by A.R.J.
+All notable changes to HomeForge are recorded here. HomeForge is proprietary software.
+
+## [1.0.5] - 2026-12-27
+
+- Interface cleanup: the redundant author label was removed from the app interface. The © A.R.J line and the GitHub, apps home, and coffee donate icons remain in place.
+- Refreshed the app shell cache so the updated pages load cleanly after updating.
 
 ## [1.0.4] - 2026-12-26
 

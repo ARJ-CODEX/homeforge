@@ -50,7 +50,7 @@
       ]
     }
   },
-  "description": "HomeForge by A.R.J \u2014 home inventory, warranty, service and reminders for Windows. Works fully offline.",
+  "description": "HomeForge \u2014 home inventory, warranty, service and reminders for Windows. Works fully offline.",
   "devDependencies": {
     "electron": "^33.0.0",
     "electron-builder": "^25.0.0"
@@ -69,5 +69,5 @@
     "dist:win:portable": "electron-builder --win portable",
     "start": "electron ."
   },
-  "version": "1.0.4"
+  "version": "1.0.5"
 }

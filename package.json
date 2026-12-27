@@ -1,10 +1,10 @@
 {
   "name": "homeforge",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "author": "A.R.J",
   "license": "SEE LICENSE IN LICENSE",
-  "description": "HomeForge by A.R.J \u2014 home inventory, warranty, service and reminders for Android and Windows.",
+  "description": "HomeForge \u2014 home inventory, warranty, service and reminders for Android and Windows.",
   "scripts": {
     "test": "node mobile/scripts/prepare-www.mjs && node --test tests/*.test.mjs"
   }

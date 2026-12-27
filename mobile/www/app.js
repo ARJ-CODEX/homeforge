@@ -707,7 +707,7 @@
   }
   function viewGuide(main) {
     const card = el('article', 'card guide');
-    card.appendChild(el('p', 'muted', 'HomeForge is an installable Android and Windows app by A.R.J. This guide is also available as GUIDE.md with the app files.'));
+    card.appendChild(el('p', 'muted', 'HomeForge is an installable Android and Windows app. This guide is also available as GUIDE.md with the app files.'));
     for (const [title, body] of window.HomeForgeGuide) {
       card.appendChild(el('h2', '', title));
       // Some guide sections carry several paragraphs; render each as its
@@ -1801,7 +1801,7 @@
   }
   window.HomeForgeApp = { getState: () => state, go, openItem, openEditor, runSelfTest };
 
-/* ---- Back law (2026-12-17) by A.R.J ----
+/* ---- Back law (2026-12-17) ----
    Internal Back is immediate unless unsaved data or a running operation
    would be lost. Back on the root screen (Android) and closing the desktop
    window ask Stay/Exit first. The Android shell calls __arjBack(); the

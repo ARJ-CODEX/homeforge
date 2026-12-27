@@ -1,15 +1,15 @@
 # HomeForge User Guide
 
-HomeForge is an installable app for Android and Windows by A.R.J (FORGE brand). Everything works offline and your records stay on your device. Project page: [github.com/ARJ-CODEX/HomeForge](https://github.com/ARJ-CODEX/HomeForge).
+HomeForge is an installable app for Android and Windows (FORGE brand). Everything works offline and your records stay on your device. Project page: [github.com/ARJ-CODEX/HomeForge](https://github.com/ARJ-CODEX/HomeForge).
 
 <!-- download-status:start -->
 ## Download
 
-**Current version:** 1.0.4 (2026-12-26)
+**Current version:** 1.0.5 (2026-12-27)
 
-**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/homeforge/releases) (tag `v1.0.4`)
+**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/homeforge/releases) (tag `v1.0.5`)
 
-Version 1.0.4 is a native Android release by A.R.J. Download `HomeForge-1.0.4-android.apk` from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.
+Version 1.0.5 is a native Android release. Download `HomeForge-1.0.5-android.apk` from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.
 
 ### Verify before installing
 
@@ -29,7 +29,7 @@ Everything else can be added later. Prefer to look around first? Load the sample
 
 ## Getting started
 
-HomeForge is an installable app for Android and Windows by A.R.J. Everything works offline and your records stay on your device — there is no account and no cloud copy. The menu is: **Home** (overview), **Items** (everything you own), **Rooms**, **Reminders**, **Reports**, **Guide** and **Settings**. The **+ Add item** button is always at the top.
+HomeForge is an installable app for Android and Windows. Everything works offline and your records stay on your device — there is no account and no cloud copy. The menu is: **Home** (overview), **Items** (everything you own), **Rooms**, **Reminders**, **Reports**, **Guide** and **Settings**. The **+ Add item** button is always at the top.
 
 ## Install on Android
 
@@ -89,7 +89,7 @@ If storage is full, download a backup, then remove large attachments or clear ol
 
 ## Version
 
-HomeForge 1.0.4 · FORGE · © A.R.J. Proprietary software; see LICENSE. Project page: [github.com/ARJ-CODEX/HomeForge](https://github.com/ARJ-CODEX/HomeForge).
+HomeForge 1.0.5 · FORGE · © A.R.J. Proprietary software; see LICENSE. Project page: [github.com/ARJ-CODEX/HomeForge](https://github.com/ARJ-CODEX/HomeForge).
 
 ## Bug reports and contributor credit
 

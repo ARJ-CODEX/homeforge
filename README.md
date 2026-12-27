@@ -1,17 +1,17 @@
 # HomeForge
 
-**HomeForge** is an installable home inventory app for **Android** and **Windows** by **A.R.J** (FORGE brand). Record everything in your home — rooms, categories, purchase details, warranties, service history, photos, receipts and documents — with reminders before warranties expire or service falls due. HomeForge works fully offline, needs no account, and keeps all data on your device.
+**HomeForge** is an installable home inventory app for **Android** and **Windows** (FORGE brand). Record everything in your home — rooms, categories, purchase details, warranties, service history, photos, receipts and documents — with reminders before warranties expire or service falls due. HomeForge works fully offline, needs no account, and keeps all data on your device.
 
 **Project page:** [github.com/ARJ-CODEX/HomeForge](https://github.com/ARJ-CODEX/HomeForge) · Owner/author: A.R.J
 
 <!-- download-status:start -->
 ## Download
 
-**Current version:** 1.0.4 (2026-12-26)
+**Current version:** 1.0.5 (2026-12-27)
 
-**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/homeforge/releases) (tag `v1.0.4`)
+**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/homeforge/releases) (tag `v1.0.5`)
 
-Version 1.0.4 is a native Android release by A.R.J. Download `HomeForge-1.0.4-android.apk` from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.
+Version 1.0.5 is a native Android release. Download `HomeForge-1.0.5-android.apk` from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.
 
 ### Verify before installing
 
@@ -28,7 +28,7 @@ Back inside HomeForge works immediately: it closes the open panel, sheet, or vie
 ## Install
 
 ### Android (APK)
-1. Download the signed `HomeForge` APK from the official GitHub Release provided by A.R.J. (The `HomeForge Android APK` workflow in `.github/workflows/android.yml` only builds an unsigned debug test APK with a SHA-256 checksum file; it is not the signed release.)
+1. Download the signed `HomeForge` APK from the official GitHub Release provided. (The `HomeForge Android APK` workflow in `.github/workflows/android.yml` only builds an unsigned debug test APK with a SHA-256 checksum file; it is not the signed release.)
 2. Open the APK on your phone. If Android asks, allow installation from your browser or file manager — only for APKs you received from A.R.J.
 3. Tap **Install**. The gold house icon with its red warranty shield and service spark appears on your home screen; the app opens full-screen and works offline.
 
@@ -37,7 +37,7 @@ Back inside HomeForge works immediately: it closes the open panel, sheet, or vie
 2. **Portable:** run `HomeForge-Portable-<version>.exe` directly — no installation, works from any folder or USB drive.
 3. Windows SmartScreen may warn about unsigned builds. Only continue for files you received from A.R.J.
 
-Windows builds use Electron with a sandboxed renderer, context isolation and no Node integration; the `HomeForge Windows installer and portable` workflow (`.github/workflows/windows.yml`) builds unsigned installer/portable artifacts, and only files published by A.R.J in GitHub Releases are official downloads.
+Windows builds use Electron with a sandboxed renderer, context isolation and no Node integration; the `HomeForge Windows installer and portable` workflow (`.github/workflows/windows.yml`) builds unsigned installer/portable artifacts, and only files published in GitHub Releases are official downloads.
 
 > The shared web code in this repository is the implementation foundation used by the Android and Windows apps. It can also be installed as a PWA from a browser, but the supported products are the Android and Windows apps above.
 

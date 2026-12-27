@@ -91,7 +91,7 @@ test('R13 failed save does not leave unsaved stuck on after rollback', () => {
 
 test('R13 service worker cache bumped: installs v14, retires v13 only (behavioral)', async () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /const CACHE = 'homeforge-v16';/);
+  assert.match(sw, /const CACHE = 'homeforge-v17';/);
   const handlers = {}, opened = [], deleted = [];
   const ctx = {
     self: {
@@ -115,7 +115,7 @@ test('R13 service worker cache bumped: installs v14, retires v13 only (behaviora
   let waited;
   handlers.install({ waitUntil: p => { waited = p; } });
   await waited;
-  assert.deepEqual(opened, ['homeforge-v16'], 'current shell cached under the new name');
+  assert.deepEqual(opened, ['homeforge-v17'], 'current shell cached under the new name');
   handlers.activate({ waitUntil: p => { waited = p; } });
   await waited;
   assert.deepEqual(deleted, ['homeforge-v14', 'homeforge-v15'],
