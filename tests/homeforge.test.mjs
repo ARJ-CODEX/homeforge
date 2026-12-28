@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import zlib from 'node:zlib';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const C = require('../core.js');
-const root = new URL('..', import.meta.url).pathname;
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..') + path.sep;
 const read = f => readFileSync(root + f, 'utf8');
 
 test('sample state is valid and complete', () => {
